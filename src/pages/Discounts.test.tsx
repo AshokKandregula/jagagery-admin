@@ -11,13 +11,14 @@ vi.mock('../staffApi', async (importOriginal) => {
     fetchCoupons: vi.fn(),
     createCoupon: vi.fn(),
     setCouponActive: vi.fn(),
+    setCouponPublic: vi.fn(),
     deleteCoupon: vi.fn(),
   }
 })
 
 const coupon: api.Coupon = {
   id: 1, code: 'HARVEST10', percent_off: 10, amount_off: null,
-  min_subtotal: '499.00', is_active: true,
+  min_subtotal: '499.00', is_active: true, is_public: false,
 }
 
 describe('<Discounts>', () => {
@@ -54,5 +55,43 @@ describe('<Discounts>', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(api.deleteCoupon).toHaveBeenCalledWith(1))
+  })
+
+  it('shows whether each coupon is advertised on the storefront', async () => {
+    vi.mocked(api.fetchCoupons).mockResolvedValue([
+      coupon,
+      { ...coupon, id: 2, code: 'FLAT50', is_public: true },
+    ])
+
+    render(<Discounts onAuthLost={vi.fn()} />)
+    await screen.findByText('HARVEST10')
+
+    expect(screen.getByText('HIDDEN')).toBeInTheDocument()
+    expect(screen.getByText('SHOWN')).toBeInTheDocument()
+  })
+
+  it('publishes a hidden coupon to the storefront and reloads', async () => {
+    vi.mocked(api.fetchCoupons).mockResolvedValue([coupon])
+    vi.mocked(api.setCouponPublic).mockResolvedValue({ ...coupon, is_public: true })
+
+    render(<Discounts onAuthLost={vi.fn()} />)
+    await screen.findByText('HARVEST10')
+
+    vi.mocked(api.fetchCoupons).mockResolvedValue([{ ...coupon, is_public: true }])
+    await userEvent.click(screen.getByRole('button', { name: 'Show HARVEST10 on storefront' }))
+
+    await waitFor(() => expect(api.setCouponPublic).toHaveBeenCalledWith(1, true))
+    expect(await screen.findByRole('button', { name: 'Hide HARVEST10 from storefront' })).toBeInTheDocument()
+  })
+
+  it('hides an advertised coupon from the storefront', async () => {
+    vi.mocked(api.fetchCoupons).mockResolvedValue([{ ...coupon, is_public: true }])
+    vi.mocked(api.setCouponPublic).mockResolvedValue(coupon)
+
+    render(<Discounts onAuthLost={vi.fn()} />)
+    await screen.findByText('HARVEST10')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide HARVEST10 from storefront' }))
+
+    await waitFor(() => expect(api.setCouponPublic).toHaveBeenCalledWith(1, false))
   })
 })

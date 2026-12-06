@@ -4,12 +4,13 @@ import {
   deleteCoupon,
   fetchCoupons,
   setCouponActive,
+  setCouponPublic,
   type Coupon,
 } from '../staffApi'
 import { useResource } from '../useResource'
 
 // Discount codes (design: HARVEST10). List, create a percentage coupon, toggle active,
-// and delete. After a write we simply reload the list — simplest correct approach.
+// show or hide on the storefront, and delete. After a write we simply reload the list — simplest correct approach.
 export function Discounts({ onAuthLost }: { onAuthLost: () => void }) {
   const { data, loading, error, reload, setError } = useResource(fetchCoupons, onAuthLost)
   const [code, setCode] = useState('')
@@ -40,6 +41,18 @@ export function Discounts({ onAuthLost }: { onAuthLost: () => void }) {
     setError('')
     try {
       await setCouponActive(c.id, !c.is_active)
+      await reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update the coupon.')
+    }
+  }
+
+  // Advertise the code to shoppers (or stop). It does not change whether the
+  // code works at checkout — that is the Enable/Disable switch.
+  async function togglePublic(c: Coupon) {
+    setError('')
+    try {
+      await setCouponPublic(c.id, !c.is_public)
       await reload()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update the coupon.')
@@ -78,7 +91,7 @@ export function Discounts({ onAuthLost }: { onAuthLost: () => void }) {
         ) : (
           <table>
             <thead>
-              <tr><th>Code</th><th>Off</th><th>Min subtotal</th><th>State</th><th>Actions</th></tr>
+              <tr><th>Code</th><th>Off</th><th>Min subtotal</th><th>State</th><th>Storefront</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {coupons.map((c) => (
@@ -92,9 +105,21 @@ export function Discounts({ onAuthLost }: { onAuthLost: () => void }) {
                     </span>
                   </td>
                   <td>
+                    <span className={`badge status-${c.is_public ? 'DELIVERED' : 'CANCELLED'}`}>
+                      {c.is_public ? 'SHOWN' : 'HIDDEN'}
+                    </span>
+                  </td>
+                  <td>
                     <div className="actions">
                       <button className="action" onClick={() => void toggle(c)}>
                         {c.is_active ? 'Disable' : 'Enable'}
+                      </button>
+                      <button
+                        className="action"
+                        aria-label={c.is_public ? `Hide ${c.code} from storefront` : `Show ${c.code} on storefront`}
+                        onClick={() => void togglePublic(c)}
+                      >
+                        {c.is_public ? 'Hide' : 'Show'}
                       </button>
                       <button className="action" onClick={() => void remove(c)}>Delete</button>
                     </div>
