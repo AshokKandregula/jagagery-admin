@@ -76,6 +76,7 @@ describe('<ProductCreate>', () => {
       jaggery_type: 'SUGARCANE',
       subtitle: '',
       description: '',
+      gst_rate: '5',
       variants: [
         { sku: 'VAJ-SUG-BLK-500', form: 'BLOCK', pack_size_grams: 500, price: '180', mrp: '210', is_sample: false },
         { sku: '', form: 'CUBES', pack_size_grams: 400, price: '120', mrp: '140', is_sample: true },
@@ -134,5 +135,39 @@ describe('<ProductCreate>', () => {
     expect(screen.getByLabelText('Pack size (grams)')).toHaveAttribute('max', '2147483647')
     expect(screen.getByLabelText('Price')).toHaveAttribute('max', '999999.99')
     expect(screen.getByLabelText('MRP')).toHaveAttribute('max', '999999.99')
+  })
+
+  it('prefills the GST rate with 5', () => {
+    renderForm()
+    expect(screen.getByLabelText('GST rate (%)')).toHaveValue(5)
+  })
+
+  it('sends the typed GST rate on create', async () => {
+    vi.mocked(api.createProduct).mockResolvedValue({
+      id: 9, name: 'Fresh Jaggery', jaggery_type: 'SUGARCANE',
+      jaggery_type_display: 'Sugarcane', description: '', is_published: false, variants: [],
+    })
+    renderForm()
+    const user = await fillRequiredFields()
+    await user.clear(screen.getByLabelText('GST rate (%)'))
+    await user.type(screen.getByLabelText('GST rate (%)'), '12')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Fresh Jaggery', gst_rate: '12' }),
+    ))
+  })
+
+  it.each(['40', '-1', ''])('blocks submission for GST rate "%s" and keeps the other inputs', async (typed) => {
+    renderForm()
+    const user = await fillRequiredFields()
+    await user.clear(screen.getByLabelText('GST rate (%)'))
+    if (typed) await user.type(screen.getByLabelText('GST rate (%)'), typed)
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GST rate must be between 0 and 28.')
+    expect(api.createProduct).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Product name')).toHaveValue('Fresh Jaggery')
+    expect(screen.getByLabelText('Price')).toHaveValue(180)
   })
 })

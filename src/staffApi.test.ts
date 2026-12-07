@@ -8,6 +8,7 @@ import {
   createProduct,
   fetchOrders,
   login,
+  setProductGstRate,
   setToken,
   signup,
   updateOrderStatus,
@@ -217,5 +218,21 @@ describe('staffApi', () => {
     await expect(createInventory({ variant: 7, batch: 2, quantity: 40 })).rejects.toHaveProperty(
       'message', 'This allocation already exists; adjust the existing allocation.',
     )
+  })
+
+  it('setProductGstRate PATCHes the rate to the product gst-rate endpoint', async () => {
+    setToken('tok-123')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(200, { id: 4, name: 'Fresh Jaggery', gst_rate: '12.00' }),
+    )
+
+    const updated = await setProductGstRate(4, '12')
+
+    expect(updated.gst_rate).toBe('12.00')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/staff/products/4/gst-rate/')
+    expect(init?.method).toBe('PATCH')
+    expect(JSON.parse(init?.body as string)).toEqual({ gst_rate: '12' })
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Token tok-123')
   })
 })

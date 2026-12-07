@@ -57,6 +57,7 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
               <div><span>Subtotal</span><span>₹{order.subtotal}</span></div>
               <div><span>Discount</span><span>−₹{order.discount}</span></div>
               <div><span>Shipping</span><span>₹{order.shipping}</span></div>
+              <div><span>GST</span><span>₹{order.tax ?? '0.00'}</span></div>
               <div className="grand"><span>Total</span><span>₹{order.total}</span></div>
             </div>
           </div>
