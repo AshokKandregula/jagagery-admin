@@ -400,6 +400,9 @@ export interface Coupon {
   amount_off: string | null
   min_subtotal: string
   is_active: boolean
+  // Advertised on the storefront (public GET /api/offers/). Display only: a
+  // hidden coupon still works at checkout.
+  is_public: boolean
 }
 
 export const fetchCoupons = () => request<Coupon[]>('coupons/')
@@ -409,6 +412,11 @@ export const setCouponActive = (id: number, is_active: boolean) =>
   request<Coupon>(`coupons/${id}/`, {
     method: 'PATCH',
     body: JSON.stringify({ is_active }),
+  })
+export const setCouponPublic = (id: number, is_public: boolean) =>
+  request<Coupon>(`coupons/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_public }),
   })
 export const deleteCoupon = (id: number) =>
   request<void>(`coupons/${id}/`, { method: 'DELETE' })
