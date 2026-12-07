@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   AuthError, fetchProducts, publishProduct, setProductGstRate, unpublishProduct, type StaffProduct,
 } from '../staffApi'
-import { GST_RATE_MAX, GST_RATE_MESSAGE, GST_RATE_MIN, formatGstRate, isValidGstRate, sameGstRate } from '../gstRate'
+import { GST_RATE_MAX, GST_RATE_MESSAGE, GST_RATE_MIN, formatGstRate, normaliseGstRate, sameGstRate } from '../gstRate'
 import { useResource } from '../useResource'
 
 // Catalog publication controls visibility only. Stock availability is calculated separately
@@ -13,7 +13,17 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
   const [busyId, setBusyId] = useState<number | null>(null)
   // Unsaved GST edits by product id. No entry means the row shows the saved rate.
   const [gstDrafts, setGstDrafts] = useState<Record<number, string>>({})
-  const [gstBusyId, setGstBusyId] = useState<number | null>(null)
+  // Products with a GST save in flight. A set, so one row finishing never unlocks another.
+  const [gstSavingIds, setGstSavingIds] = useState<ReadonlySet<number>>(new Set())
+
+  function setGstSaving(id: number, saving: boolean) {
+    setGstSavingIds((current) => {
+      const next = new Set(current)
+      if (saving) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   function clearGstDraft(id: number) {
     setGstDrafts(({ [id]: _dropped, ...rest }) => rest)
@@ -21,14 +31,15 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
 
   async function saveGstRate(p: StaffProduct) {
     const typed = gstDrafts[p.id] ?? formatGstRate(p.gst_rate)
-    if (!isValidGstRate(typed)) {
+    const rate = normaliseGstRate(typed)
+    if (rate === null) {
       setError(GST_RATE_MESSAGE)
       return
     }
-    setGstBusyId(p.id)
+    setGstSaving(p.id, true)
     setError('')
     try {
-      const updated = await setProductGstRate(p.id, typed.trim())
+      const updated = await setProductGstRate(p.id, rate)
       setData((prev) => (prev ?? []).map((x) => (x.id === updated.id ? updated : x)))
       clearGstDraft(p.id)
     } catch (err) {
@@ -37,7 +48,7 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
       clearGstDraft(p.id)
       setError('Could not update the GST rate.')
     } finally {
-      setGstBusyId(null)
+      setGstSaving(p.id, false)
     }
   }
 
@@ -84,41 +95,43 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
             <tbody>
               {products.map((p) => {
                 const gstValue = gstDrafts[p.id] ?? formatGstRate(p.gst_rate)
+                // One write at a time per product: a publish and a GST save must not overlap.
+                const rowBusy = busyId === p.id || gstSavingIds.has(p.id)
                 return (
-                <tr key={p.id}>
-                  <td>{p.name}</td>
-                  <td>{p.jaggery_type_display}</td>
-                  <td>{p.variants.map((v) => v.sku).filter(Boolean).join(', ') || '—'}</td>
-                  <td>
-                    <input
-                      type="number" min={GST_RATE_MIN} max={GST_RATE_MAX} step="0.01"
-                      aria-label={`GST rate for ${p.name}`}
-                      disabled={gstBusyId === p.id}
-                      value={gstValue}
-                      onChange={(event) => {
-                        setError('')
-                        setGstDrafts((current) => ({ ...current, [p.id]: event.target.value }))
-                      }}
-                    />
-                    {' '}
-                    <button
-                      className="action"
-                      aria-label={`Save GST rate for ${p.name}`}
-                      disabled={gstBusyId === p.id || sameGstRate(gstValue, p.gst_rate)}
-                      onClick={() => void saveGstRate(p)}
-                    >Save</button>
-                  </td>
-                  <td>
-                    <span className={`badge status-${p.is_published ? 'DELIVERED' : 'PENDING'}`}>
-                      {p.is_published ? 'PUBLISHED' : 'DRAFT'}
-                    </span>
-                  </td>
-                  <td>
-                    <button className="action" disabled={busyId === p.id} onClick={() => void toggle(p)}>
-                      {p.is_published ? 'Unpublish' : 'Publish'}
-                    </button>
-                  </td>
-                </tr>
+                  <tr key={p.id}>
+                    <td>{p.name}</td>
+                    <td>{p.jaggery_type_display}</td>
+                    <td>{p.variants.map((v) => v.sku).filter(Boolean).join(', ') || '—'}</td>
+                    <td>
+                      <input
+                        type="number" min={GST_RATE_MIN} max={GST_RATE_MAX} step="0.01"
+                        aria-label={`GST rate for ${p.name}`}
+                        disabled={rowBusy}
+                        value={gstValue}
+                        onChange={(event) => {
+                          setError('')
+                          setGstDrafts((current) => ({ ...current, [p.id]: event.target.value }))
+                        }}
+                      />
+                      {' '}
+                      <button
+                        className="action"
+                        aria-label={`Save GST rate for ${p.name}`}
+                        disabled={rowBusy || sameGstRate(gstValue, p.gst_rate)}
+                        onClick={() => void saveGstRate(p)}
+                      >Save</button>
+                    </td>
+                    <td>
+                      <span className={`badge status-${p.is_published ? 'DELIVERED' : 'PENDING'}`}>
+                        {p.is_published ? 'PUBLISHED' : 'DRAFT'}
+                      </span>
+                    </td>
+                    <td>
+                      <button className="action" disabled={rowBusy} onClick={() => void toggle(p)}>
+                        {p.is_published ? 'Unpublish' : 'Publish'}
+                      </button>
+                    </td>
+                  </tr>
                 )
               })}
             </tbody>

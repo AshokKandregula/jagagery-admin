@@ -13,11 +13,19 @@ export function formatGstRate(rate: string | undefined): string {
   return Number.isFinite(value) ? String(value) : ''
 }
 
-export function isValidGstRate(typed: string): boolean {
+/**
+ * The rate to send for a typed value, or null when the server would refuse it.
+ * Mirrors the server rule: a number from 0 to 28 with at most 2 decimal places.
+ * The result is canonical ("28.000" -> "28", "05" -> "5", "1e1" -> "10").
+ */
+export function normaliseGstRate(typed: string): string | null {
   // Number('') is 0, so an empty field must be rejected before parsing.
-  if (typed.trim() === '') return false
+  if (typed.trim() === '') return null
   const value = Number(typed)
-  return Number.isFinite(value) && value >= GST_RATE_MIN && value <= GST_RATE_MAX
+  if (!Number.isFinite(value) || value < GST_RATE_MIN || value > GST_RATE_MAX) return null
+  if (Number(value.toFixed(2)) !== value) return null
+  // `|| 0` turns -0 into 0 so it prints as "0".
+  return String(value || 0)
 }
 
 /** True when the typed value is the saved rate ("5.0" and "5.00" are the same rate). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GST_RATE_MESSAGE, formatGstRate, isValidGstRate, sameGstRate } from './gstRate'
+import { GST_RATE_MESSAGE, formatGstRate, normaliseGstRate, sameGstRate } from './gstRate'
 
 describe('gstRate', () => {
   it('formats API rates without trailing zeros', () => {
@@ -10,12 +10,17 @@ describe('gstRate', () => {
     expect(formatGstRate(undefined)).toBe('')
   })
 
-  it.each(['0', '5', '2.5', '28', '28.00'])('accepts %s', (value) => {
-    expect(isValidGstRate(value)).toBe(true)
+  it.each([
+    ['0', '0'], ['5', '5'], ['2.5', '2.5'], ['2.50', '2.5'], ['28', '28'], ['28.00', '28'],
+    ['28.000', '28'], ['1e1', '10'], ['05', '5'], ['-0', '0'], [' 12 ', '12'], ['0.01', '0.01'],
+  ])('normalises "%s" to "%s"', (typed, expected) => {
+    expect(normaliseGstRate(typed)).toBe(expected)
   })
 
-  it.each(['', ' ', 'abc', '-0.01', '28.01', '40', 'Infinity', 'NaN'])('rejects "%s"', (value) => {
-    expect(isValidGstRate(value)).toBe(false)
+  it.each([
+    '', ' ', '\t', 'abc', '-0.01', '28.01', '40', 'Infinity', 'NaN', '5.555', '0.001', '1 2',
+  ])('rejects "%s"', (typed) => {
+    expect(normaliseGstRate(typed)).toBeNull()
   })
 
   it('compares a typed value with the saved rate by number', () => {

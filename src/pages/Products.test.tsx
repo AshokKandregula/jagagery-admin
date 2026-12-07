@@ -134,7 +134,7 @@ describe('<Products>', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it.each(['40', '-1'])('rejects %s without sending anything', async (typed) => {
+    it.each(['40', '-1', '5.555'])('rejects %s without sending anything', async (typed) => {
       const { input, save } = await renderWithDraft()
       const user = userEvent.setup()
 
@@ -169,6 +169,110 @@ describe('<Products>', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not update the GST rate.')
       expect(input).toHaveValue(5)
       expect(save).toBeDisabled()
+    })
+
+    describe('with two products', () => {
+      const other: api.StaffProduct = { ...draft, id: 2, name: 'Palm Jaggery', gst_rate: '12.00' }
+      const controls = (name: string) => ({
+        input: screen.getByRole('spinbutton', { name: `GST rate for ${name}` }),
+        save: screen.getByRole('button', { name: `Save GST rate for ${name}` }),
+      })
+
+      async function renderTwo() {
+        vi.mocked(api.fetchProducts).mockResolvedValue([draft, other])
+        render(<MemoryRouter><Products onAuthLost={vi.fn()} /></MemoryRouter>)
+        await screen.findByRole('spinbutton', { name: inputName })
+        return { a: controls('Sugarcane Jaggery'), b: controls('Palm Jaggery'), user: userEvent.setup() }
+      }
+
+      it('keeps an edit to one row out of the other row', async () => {
+        const { a, b, user } = await renderTwo()
+
+        await user.clear(a.input)
+        await user.type(a.input, '18')
+
+        expect(a.save).toBeEnabled()
+        expect(b.input).toHaveValue(12)
+        expect(b.save).toBeDisabled()
+      })
+
+      it('locks only the saving row, including its publish button, until the save settles', async () => {
+        let resolve!: (value: api.StaffProduct) => void
+        vi.mocked(api.setProductGstRate).mockReturnValue(new Promise((done) => { resolve = done }))
+        const { a, b, user } = await renderTwo()
+        const [publishA, publishB] = screen.getAllByRole('button', { name: 'Publish' })
+
+        await user.clear(a.input)
+        await user.type(a.input, '18')
+        await user.click(a.save)
+
+        expect(a.input).toBeDisabled()
+        expect(a.save).toBeDisabled()
+        expect(publishA).toBeDisabled()
+        expect(b.input).toBeEnabled()
+        expect(publishB).toBeEnabled()
+        await user.clear(b.input)
+        await user.type(b.input, '5')
+        expect(b.save).toBeEnabled()
+
+        resolve({ ...draft, gst_rate: '18.00' })
+
+        await waitFor(() => expect(a.input).toBeEnabled())
+        expect(a.input).toHaveValue(18)
+        expect(a.save).toBeDisabled()   // nothing left to save
+        expect(publishA).toBeEnabled()
+        expect(b.input).toHaveValue(5)
+        expect(b.save).toBeEnabled()
+      })
+
+      it('keeps the first row locked when a second save starts and finishes first', async () => {
+        let resolveA!: (value: api.StaffProduct) => void
+        vi.mocked(api.setProductGstRate)
+          .mockReturnValueOnce(new Promise((done) => { resolveA = done }))
+          .mockResolvedValueOnce({ ...other, gst_rate: '5.00' })
+        const { a, b, user } = await renderTwo()
+
+        await user.clear(a.input)
+        await user.type(a.input, '18')
+        await user.click(a.save)
+        await user.clear(b.input)
+        await user.type(b.input, '5')
+        await user.click(b.save)
+
+        await waitFor(() => expect(b.input).toBeEnabled())
+        expect(b.input).toHaveValue(5)
+        expect(a.input).toBeDisabled()
+
+        resolveA({ ...draft, gst_rate: '18.00' })
+        await waitFor(() => expect(a.input).toBeEnabled())
+      })
+
+      it('locks the GST controls of a row while its publication is in flight', async () => {
+        let resolve!: (value: api.StaffProduct) => void
+        vi.mocked(api.publishProduct).mockReturnValue(new Promise((done) => { resolve = done }))
+        const { a, b, user } = await renderTwo()
+
+        await user.clear(a.input)
+        await user.type(a.input, '18')
+        await user.click(screen.getAllByRole('button', { name: 'Publish' })[0])
+
+        expect(a.input).toBeDisabled()
+        expect(a.save).toBeDisabled()
+        expect(b.input).toBeEnabled()
+
+        resolve({ ...draft, is_published: true })
+        await waitFor(() => expect(a.input).toBeEnabled())
+        expect(a.save).toBeEnabled()    // the unsaved edit is still there
+      })
+    })
+
+    it('shows a blank input and a disabled Save for a product with no rate', async () => {
+      const { gst_rate: _omitted, ...withoutRate } = draft
+      vi.mocked(api.fetchProducts).mockResolvedValue([withoutRate])
+      render(<MemoryRouter><Products onAuthLost={vi.fn()} /></MemoryRouter>)
+
+      expect(await screen.findByRole('spinbutton', { name: inputName })).toHaveDisplayValue('')
+      expect(screen.getByRole('button', { name: saveName })).toBeDisabled()
     })
 
     it('signs out when saving reports an invalid staff session', async () => {

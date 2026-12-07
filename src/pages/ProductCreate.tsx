@@ -5,7 +5,7 @@ import {
   createProduct,
   type ProductVariantInput,
 } from '../staffApi'
-import { GST_RATE_MESSAGE, isValidGstRate } from '../gstRate'
+import { GST_RATE_MESSAGE, normaliseGstRate } from '../gstRate'
 
 interface VariantDraft {
   sku: string
@@ -49,7 +49,8 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!isValidGstRate(gstRate)) {
+    const gstRatePayload = normaliseGstRate(gstRate)
+    if (gstRatePayload === null) {
       setError(GST_RATE_MESSAGE)
       return
     }
@@ -61,7 +62,7 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
     }))
     try {
       await createProduct({
-        name, jaggery_type: jaggeryType, subtitle, description, gst_rate: gstRate.trim(), variants: variantPayload,
+        name, jaggery_type: jaggeryType, subtitle, description, gst_rate: gstRatePayload, variants: variantPayload,
       })
       navigate('/products')
     } catch (caught) {

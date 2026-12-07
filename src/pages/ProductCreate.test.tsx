@@ -158,7 +158,7 @@ describe('<ProductCreate>', () => {
     ))
   })
 
-  it.each(['40', '-1', ''])('blocks submission for GST rate "%s" and keeps the other inputs', async (typed) => {
+  it.each(['40', '-1', '', '5.555'])('blocks submission for GST rate "%s" and keeps the other inputs', async (typed) => {
     renderForm()
     const user = await fillRequiredFields()
     await user.clear(screen.getByLabelText('GST rate (%)'))
