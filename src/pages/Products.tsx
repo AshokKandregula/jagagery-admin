@@ -10,16 +10,16 @@ import { useResource } from '../useResource'
 // from valid variant-to-lot inventory allocations.
 export function Products({ onAuthLost }: { onAuthLost: () => void }) {
   const { data, loading, error, setData, setError } = useResource(fetchProducts, onAuthLost)
-  const [busyId, setBusyId] = useState<number | null>(null)
   // Unsaved GST edits by product id. No entry means the row shows the saved rate.
   const [gstDrafts, setGstDrafts] = useState<Record<number, string>>({})
-  // Products with a GST save in flight. A set, so one row finishing never unlocks another.
-  const [gstSavingIds, setGstSavingIds] = useState<ReadonlySet<number>>(new Set())
+  // Products with a write (publish, unpublish or GST save) in flight. A row allows one
+  // write at a time, and a set means a finishing write only unlocks its own row.
+  const [writingIds, setWritingIds] = useState<ReadonlySet<number>>(new Set())
 
-  function setGstSaving(id: number, saving: boolean) {
-    setGstSavingIds((current) => {
+  function setWriting(id: number, writing: boolean) {
+    setWritingIds((current) => {
       const next = new Set(current)
-      if (saving) next.add(id)
+      if (writing) next.add(id)
       else next.delete(id)
       return next
     })
@@ -36,7 +36,7 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
       setError(GST_RATE_MESSAGE)
       return
     }
-    setGstSaving(p.id, true)
+    setWriting(p.id, true)
     setError('')
     try {
       const updated = await setProductGstRate(p.id, rate)
@@ -48,12 +48,12 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
       clearGstDraft(p.id)
       setError('Could not update the GST rate.')
     } finally {
-      setGstSaving(p.id, false)
+      setWriting(p.id, false)
     }
   }
 
   async function toggle(p: StaffProduct) {
-    setBusyId(p.id)
+    setWriting(p.id, true)
     setError('')
     try {
       const updated = p.is_published ? await unpublishProduct(p.id) : await publishProduct(p.id)
@@ -62,7 +62,7 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
       if (err instanceof AuthError) return onAuthLost()
       setError(err instanceof Error ? err.message : 'Could not update the product.')
     } finally {
-      setBusyId(null)
+      setWriting(p.id, false)
     }
   }
 
@@ -96,7 +96,7 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
               {products.map((p) => {
                 const gstValue = gstDrafts[p.id] ?? formatGstRate(p.gst_rate)
                 // One write at a time per product: a publish and a GST save must not overlap.
-                const rowBusy = busyId === p.id || gstSavingIds.has(p.id)
+                const rowBusy = writingIds.has(p.id)
                 return (
                   <tr key={p.id}>
                     <td>{p.name}</td>

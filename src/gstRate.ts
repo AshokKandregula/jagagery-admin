@@ -6,6 +6,9 @@ export const GST_RATE_MIN = 0
 export const GST_RATE_MAX = 28
 export const GST_RATE_MESSAGE = 'GST rate must be between 0 and 28.'
 
+// Digits with an optional sign, one optional decimal point and an optional exponent.
+const PLAIN_DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
+
 /** "5.00" -> "5", "2.50" -> "2.5"; a missing or unreadable rate shows as blank. */
 export function formatGstRate(rate: string | undefined): string {
   if (rate === undefined || rate.trim() === '') return ''
@@ -21,6 +24,8 @@ export function formatGstRate(rate: string | undefined): string {
 export function normaliseGstRate(typed: string): string | null {
   // Number('') is 0, so an empty field must be rejected before parsing.
   if (typed.trim() === '') return null
+  // Number() also reads hex, binary and octal literals ("0x10"); a rate is plain decimal.
+  if (!PLAIN_DECIMAL.test(typed.trim())) return null
   const value = Number(typed)
   if (!Number.isFinite(value) || value < GST_RATE_MIN || value > GST_RATE_MAX) return null
   if (Number(value.toFixed(2)) !== value) return null

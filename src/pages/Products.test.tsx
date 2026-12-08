@@ -247,6 +247,40 @@ describe('<Products>', () => {
         await waitFor(() => expect(a.input).toBeEnabled())
       })
 
+      it('keeps each row locked until its own publication settles', async () => {
+        let resolveA!: (value: api.StaffProduct) => void
+        let resolveB!: (value: api.StaffProduct) => void
+        vi.mocked(api.publishProduct)
+          .mockReturnValueOnce(new Promise((done) => { resolveA = done }))
+          .mockReturnValueOnce(new Promise((done) => { resolveB = done }))
+        const { a, b, user } = await renderTwo()
+        const [publishA, publishB] = screen.getAllByRole('button', { name: 'Publish' })
+        // Unsaved edits on both rows, so Save is only held back by the lock.
+        await user.clear(a.input)
+        await user.type(a.input, '18')
+        await user.clear(b.input)
+        await user.type(b.input, '5')
+
+        await user.click(publishA)
+        await user.click(publishB)
+
+        for (const control of [publishA, a.input, a.save, publishB, b.input, b.save]) {
+          expect(control).toBeDisabled()
+        }
+
+        resolveA({ ...draft, is_published: true })
+        await waitFor(() => expect(a.input).toBeEnabled())
+        expect(a.save).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Unpublish' })).toBeEnabled()
+        for (const control of [publishB, b.input, b.save]) expect(control).toBeDisabled()
+
+        resolveB({ ...other, is_published: true })
+        await waitFor(() => expect(b.input).toBeEnabled())
+        expect(b.save).toBeEnabled()
+        expect(screen.getAllByRole('button', { name: 'Unpublish' })).toHaveLength(2)
+        for (const button of screen.getAllByRole('button', { name: 'Unpublish' })) expect(button).toBeEnabled()
+      })
+
       it('locks the GST controls of a row while its publication is in flight', async () => {
         let resolve!: (value: api.StaffProduct) => void
         vi.mocked(api.publishProduct).mockReturnValue(new Promise((done) => { resolve = done }))
