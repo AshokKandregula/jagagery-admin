@@ -5,6 +5,7 @@ import {
   createProduct,
   type ProductVariantInput,
 } from '../staffApi'
+import { GST_RATE_MESSAGE, normaliseGstRate } from '../gstRate'
 
 interface VariantDraft {
   sku: string
@@ -29,6 +30,7 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
   const [jaggeryType, setJaggeryType] = useState('')
   const [subtitle, setSubtitle] = useState('')
   const [description, setDescription] = useState('')
+  const [gstRate, setGstRate] = useState('5')
   const [variants, setVariants] = useState<VariantDraft[]>([blankVariant()])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +49,11 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    const gstRatePayload = normaliseGstRate(gstRate)
+    if (gstRatePayload === null) {
+      setError(GST_RATE_MESSAGE)
+      return
+    }
     setBusy(true)
     setError('')
     const variantPayload: ProductVariantInput[] = variants.map((variant) => ({
@@ -55,7 +62,7 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
     }))
     try {
       await createProduct({
-        name, jaggery_type: jaggeryType, subtitle, description, variants: variantPayload,
+        name, jaggery_type: jaggeryType, subtitle, description, gst_rate: gstRatePayload, variants: variantPayload,
       })
       navigate('/products')
     } catch (caught) {
@@ -111,6 +118,14 @@ export function ProductCreate({ onAuthLost }: { onAuthLost: () => void }) {
             <label className="form-wide">
               Description
               <textarea disabled={busy} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} />
+            </label>
+            <label>
+              GST rate (%)
+              {/* No min/max here: the range is checked on submit so the operator sees the agreed message. */}
+              <input
+                type="number" step="any" disabled={busy} value={gstRate}
+                onChange={(event) => setGstRate(event.target.value)}
+              />
             </label>
           </div>
         </section>

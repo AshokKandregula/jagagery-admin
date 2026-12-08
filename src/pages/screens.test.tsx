@@ -173,4 +173,41 @@ describe('<OrderDetail>', () => {
     expect(screen.getByText('₹549')).toBeInTheDocument()
     await waitFor(() => expect(api.fetchOrder).toHaveBeenCalledWith(1))
   })
+
+  describe('GST row', () => {
+    const order: api.Order = {
+      id: 1, code: 'VAJ-24119', status: 'PENDING', status_display: 'To pack',
+      payment_method: 'UPI', ship_name: 'Asha', ship_city: 'Visakhapatnam', ship_state: 'AP',
+      subtotal: '360.00', discount: '0.00', shipping: '49.00', total: '427.00',
+      items: [{ id: 1, product_name: 'Jaggery', variant_sku: 'AJ-1', quantity: 2, unit_price: '180.00', line_total: '360.00' }],
+      created_at: '2026-08-20T10:00:00Z',
+    }
+
+    function renderDetail() {
+      render(
+        <MemoryRouter initialEntries={['/orders/1']}>
+          <Routes>
+            <Route path="/orders/:id" element={<OrderDetail onAuthLost={vi.fn()} />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+    }
+
+    it('shows the server GST between Shipping and Total', async () => {
+      vi.mocked(api.fetchOrder).mockResolvedValue({ ...order, tax: '18.00' })
+      renderDetail()
+
+      const gstRow = (await screen.findByText('GST')).parentElement as HTMLElement
+      expect(gstRow).toHaveTextContent('₹18.00')
+      const labels = Array.from(gstRow.parentElement!.children).map((row) => row.firstElementChild?.textContent)
+      expect(labels).toEqual(['Subtotal', 'Discount', 'Shipping', 'GST', 'Total'])
+    })
+
+    it('shows ₹0.00 when the order has no tax field', async () => {
+      vi.mocked(api.fetchOrder).mockResolvedValue(order)
+      renderDetail()
+
+      expect((await screen.findByText('GST')).parentElement).toHaveTextContent('₹0.00')
+    })
+  })
 })

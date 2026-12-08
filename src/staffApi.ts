@@ -51,6 +51,8 @@ export interface Order {
   items: OrderItem[]
   created_at: string
   reserved_kg?: string
+  // GST charged on the order, decided by the server. Absent on older API versions.
+  tax?: string
 }
 
 const TOKEN_KEY = 'jaggery_staff_token'
@@ -275,6 +277,8 @@ export interface StaffProduct {
   use_cases?: string[]
   rating?: string
   review_count?: number
+  // GST percentage as a decimal string, e.g. "5.00".
+  gst_rate?: string
 }
 
 export interface ProductVariantInput {
@@ -292,6 +296,8 @@ export interface ProductCreateInput {
   subtitle: string
   description: string
   variants: ProductVariantInput[]
+  // Optional: the server defaults to 5 when omitted.
+  gst_rate?: string
 }
 
 export const fetchProducts = () => request<StaffProduct[]>('products/')
@@ -301,6 +307,11 @@ export const publishProduct = (id: number) =>
   request<StaffProduct>(`products/${id}/publish/`, { method: 'POST' })
 export const unpublishProduct = (id: number) =>
   request<StaffProduct>(`products/${id}/unpublish/`, { method: 'POST' })
+export const setProductGstRate = (id: number, gst_rate: string) =>
+  request<StaffProduct>(`products/${id}/gst-rate/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ gst_rate }),
+  })
 
 // --- Batches & inventory ----------------------------------------------------
 export interface Batch {
