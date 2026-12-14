@@ -10,7 +10,8 @@ differ, this file wins.
 1. `../jagagery/CLAUDE.md`, then `../jagagery/docs/project-context.md`
 2. The contract `../jagagery/contract/openapi.yaml`
 3. `../jagagery/docs/standards/00-common.md` + `frontend-react.md` (rule ids FE-xx)
-4. The code and tests of the screen you will change
+4. `impossible.md` (never attempt) and `learnings.md` (past mistakes), then the
+   code and tests of the screen you will change
 
 ## Operating mode (Class 2)
 
@@ -56,8 +57,16 @@ Need something the contract lacks? That is a backend change first, in
 Protected code · anything not in the contract · a new or looser status
 transition, or a destructive staff action · a new dependency, env variable,
 secret, build or CI change · how sign-in, tokens or personal data are stored or
-sent (DPDP) · no design token for what you need · an ambiguous brief · a
+sent (DPDP) · no design token for what you need · a UI request whose interaction is not spelled out (confirm
+it, or sketch it, before building) · an ambiguous brief · a
 failing test unrelated to your change.
+
+## Learnings and impossible things (Slop Meter)
+
+Before you finish a task, add a row to `learnings.md` if the founder corrected
+you, or a task or check failed for a reason you had to diagnose: what
+happened, root cause, the rule or check that now prevents it, status. Add what
+cannot or must not be done to `impossible.md`. A repeat becomes a check.
 
 ## Commands
 
@@ -71,8 +80,8 @@ npm run build                              # tsc -b && vite build (must be clean
 npm run dev                                # dev server
 ```
 
-Test first: write the failing test beside the code (`*.test.ts(x)`), then make
-it pass. Run the one file while working, `npm test` and the build before the PR.
+Test first: write the test beside the code (`*.test.ts(x)`), run it and see it
+fail, then make it pass. Run the one file while working, `npm test` and the build before the PR.
 
 ## Definition of done
 
