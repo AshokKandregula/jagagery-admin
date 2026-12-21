@@ -3,8 +3,17 @@ import { STAFF_TOKEN } from './fixtures'
 import { expect, openFromNav, signIn, snap, test } from './test'
 
 const orderRow = (page: Page, code: string) => page.getByRole('row').filter({ hasText: code })
-// Orders table columns: Order, Customer, Items, Total, Placed, Status, Advance.
-const statusCell = (page: Page, code: string) => orderRow(page, code).getByRole('cell').nth(5)
+
+/** The order's cell under the "Status" header, wherever that column sits. */
+async function statusCell(page: Page, code: string) {
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible()
+  const headers = (await page.getByRole('columnheader').allTextContents()).map((h) => h.trim())
+  return orderRow(page, code).getByRole('cell').nth(headers.indexOf('Status'))
+}
+
+const patchTo = (id: number, status: string) => ({
+  method: 'PATCH', path: `/api/staff/orders/${id}/`, body: { status }, authorization: `Token ${STAFF_TOKEN}`,
+})
 
 test.describe('staff order journey', () => {
   test('signs in, opens an order and packs it', async ({ page, backend }) => {
@@ -15,7 +24,7 @@ test.describe('staff order journey', () => {
 
     await page.getByRole('link', { name: 'All orders →' }).click()
     await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible()
-    await expect(statusCell(page, 'JAG-1001')).toHaveText('To pack')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('To pack')
     await snap(page, '02-orders-list')
 
     await page.getByRole('link', { name: 'JAG-1001' }).click()
@@ -26,14 +35,12 @@ test.describe('staff order journey', () => {
 
     await page.getByRole('link', { name: '← Back to orders' }).click()
     await orderRow(page, 'JAG-1001').getByRole('button', { name: 'Packed' }).click()
-    await expect(statusCell(page, 'JAG-1001')).toHaveText('Packed')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('Packed')
     // The next legal moves from PACKED are offered, and only those.
     await expect(orderRow(page, 'JAG-1001').getByRole('button')).toHaveText(['Shipped', 'Cancelled'])
     await snap(page, '04-order-packed')
 
-    expect(backend.writes()).toEqual([
-      { method: 'PATCH', path: '/api/staff/orders/1001/', body: { status: 'PACKED' }, authorization: `Token ${STAFF_TOKEN}` },
-    ])
+    expect(backend.writes()).toEqual([patchTo(1001, 'PACKED')])
     expect(backend.order(1001).status).toBe('PACKED')
 
     // The detail page reads the order again from the server and shows the new status.
@@ -41,6 +48,21 @@ test.describe('staff order journey', () => {
     await expect(page.getByRole('heading', { name: 'JAG-1001' })).toBeVisible()
     await expect(page.getByText('Packed', { exact: true })).toBeVisible()
     await snap(page, '05-order-detail-packed')
+  })
+
+  test('cancels an order that is still to pack', async ({ page, backend }) => {
+    await signIn(page)
+    await openFromNav(page, 'Orders')
+    // A PENDING order offers exactly the two moves the server allows.
+    await expect(orderRow(page, 'JAG-1001').getByRole('button')).toHaveText(['Packed', 'Cancelled'])
+    await orderRow(page, 'JAG-1001').getByRole('button', { name: 'Cancelled' }).click()
+
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('Cancelled')
+    await expect(orderRow(page, 'JAG-1001').getByRole('button')).toHaveCount(0)
+    await snap(page, '01-order-cancelled')
+
+    expect(backend.writes()).toEqual([patchTo(1001, 'CANCELLED')])
+    expect(backend.order(1001).status).toBe('CANCELLED')
   })
 
   test('a wrong password shows the error and stays on sign-in', async ({ page, backend }) => {
@@ -53,22 +75,69 @@ test.describe('staff order journey', () => {
     expect(backend.requests.map((r) => `${r.method} ${r.path}`)).toEqual(['POST /api/staff/auth/login/'])
   })
 
+  test('a token the server no longer accepts returns to sign-in and is forgotten', async ({ page, backend }) => {
+    await signIn(page)
+    await expect(page.getByRole('heading', { name: 'Good morning.' })).toBeVisible()
+
+    backend.revokeToken()
+    await openFromNav(page, 'Orders')
+
+    await expect(page.getByRole('heading', { name: 'Good work starts at the lot.' })).toBeVisible()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    const stored = await page.evaluate(() => Object.values(window.localStorage))
+    expect(stored).not.toContain(STAFF_TOKEN)
+    await snap(page, '01-session-expired')
+
+    // A reload stays signed out: nothing kept the token.
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  })
+
   test('a transition the server refuses shows its message and keeps the status', async ({ page, backend }) => {
     await signIn(page)
     await openFromNav(page, 'Orders')
-    await expect(statusCell(page, 'JAG-1001')).toHaveText('To pack')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('To pack')
 
     // Another staff member cancels the order after this list was loaded.
     backend.setServerStatus(1001, 'CANCELLED')
     await orderRow(page, 'JAG-1001').getByRole('button', { name: 'Packed' }).click()
 
     await expect(page.getByRole('alert')).toHaveText('Cannot move an order from CANCELLED to PACKED.')
-    await expect(statusCell(page, 'JAG-1001')).toHaveText('To pack')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('To pack')
     await snap(page, '01-transition-refused')
 
-    expect(backend.writes()).toEqual([
-      { method: 'PATCH', path: '/api/staff/orders/1001/', body: { status: 'PACKED' }, authorization: `Token ${STAFF_TOKEN}` },
-    ])
+    expect(backend.writes()).toEqual([patchTo(1001, 'PACKED')])
+  })
+
+  test('a server error on a transition shows an error and keeps the status', async ({ page, backend }) => {
+    await signIn(page)
+    await openFromNav(page, 'Orders')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('To pack')
+
+    backend.failNext('PATCH /api/staff/orders/1001/')
+    await orderRow(page, 'JAG-1001').getByRole('button', { name: 'Packed' }).click()
+
+    await expect(page.getByRole('alert')).toHaveText('Could not update the order (500).')
+    await expect(await statusCell(page, 'JAG-1001')).toHaveText('To pack')
+    // The buttons come back so the staff member can try again.
+    await expect(orderRow(page, 'JAG-1001').getByRole('button', { name: 'Packed' })).toBeEnabled()
+    await snap(page, '01-transition-server-error')
+
+    expect(backend.writes()).toEqual([patchTo(1001, 'PACKED')])
+    expect(backend.order(1001).status).toBe('PENDING')
+  })
+
+  test('a server error on the orders list shows the failure, not an empty list', async ({ page, backend }) => {
+    test.fail(true, 'known gap: Orders.tsx shows "No orders yet." under the load error (C-23); remove this line with the fix')
+    await signIn(page)
+    await expect(page.getByRole('heading', { name: 'Good morning.' })).toBeVisible()
+
+    backend.failNext('GET /api/staff/orders/')
+    await openFromNav(page, 'Orders')
+
+    await expect(page.getByRole('alert')).toHaveText('Could not load orders (500).')
+    await snap(page, '01-orders-load-failed')
+    await expect(page.getByText('No orders yet.')).toHaveCount(0)
   })
 
   test('an order in a final state offers no further transition', async ({ page, backend }) => {
@@ -76,7 +145,7 @@ test.describe('staff order journey', () => {
     await openFromNav(page, 'Orders')
 
     for (const [code, label] of [['JAG-1003', 'Delivered'], ['JAG-1004', 'Cancelled']]) {
-      await expect(statusCell(page, code)).toHaveText(label)
+      await expect(await statusCell(page, code)).toHaveText(label)
       await expect(orderRow(page, code).getByRole('button')).toHaveCount(0)
     }
     // A shipped order can still be delivered, and nothing else.

@@ -14,7 +14,8 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   expect: {
-    toHaveScreenshot: { maxDiffPixelRatio: 0 },
+    // Exact: no pixel may differ, by any amount; no animation or text caret.
+    toHaveScreenshot: { maxDiffPixelRatio: 0, threshold: 0, animations: 'disabled', caret: 'hide' },
   },
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -27,10 +28,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } }],
+  // The production build, as staff get it: no dev-only StrictMode double effects and
+  // no dependency re-optimisation reloads. Built fresh every run, never reused.
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    reuseExistingServer: false,
+    timeout: 120_000,
   },
 })

@@ -5,6 +5,9 @@ name: E2E
 # only and does not support the artifact upload below. Branch protection should
 # require the `e2e` check as well as `test`.
 # Reference images (e2e/__screenshots__) are made and compared here, on Linux only.
+# Bootstrap: with no reference image committed, the first run fails and writes the
+# actual image into e2e/__screenshots__/; download the `playwright-results` artifact,
+# commit those images on the branch, and re-run. Same for an intended visual change.
 on:
   pull_request:
   push:
@@ -12,7 +15,7 @@ on:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,7 +25,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      # Screenshots of every step, plus video and trace of any failure.
+      # Screenshots of every step, video and trace of any failure, and the screen
+      # images (new or current) for the bootstrap above.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -30,4 +34,5 @@ jobs:
           path: |
             test-results/
             playwright-report/
+            e2e/__screenshots__/
           retention-days: 14

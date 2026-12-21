@@ -11,9 +11,13 @@ export interface RecordedRequest {
   authorization: string | undefined
 }
 
-type Reply = { status: number; body: unknown }
+type Reply = { status: number; contentType: string; body: string }
 
-const json = (status: number, body: unknown): Reply => ({ status, body })
+const json = (status: number, body: unknown): Reply =>
+  ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+// Django answers an unhandled error with an HTML page, not JSON.
+const serverError = (): Reply =>
+  ({ status: 500, contentType: 'text/html', body: '<h1>Server Error (500)</h1>' })
 const isStatus = (value: unknown): value is Status =>
   typeof value === 'string' && value in STATUS_DISPLAY
 
@@ -27,6 +31,24 @@ export class FakeBackend {
   readonly requests: RecordedRequest[] = []
   readonly unexpected: string[] = []
   private readonly orders = new Map<number, OrderRead>(makeOrders().map((o) => [o.id, o]))
+  private readonly failing = new Set<string>()
+  private tokenValid = true
+  private origin = ''
+
+  /** The next `METHOD /path` request gets a 500, as an unhandled server error would. */
+  failNext(key: string) {
+    this.failing.add(key)
+  }
+
+  /** The staff token stops working (expired or revoked on the server). */
+  revokeToken() {
+    this.tokenValid = false
+  }
+
+  /** Return and forget the unexpected calls, for a test that makes one on purpose. */
+  takeUnexpected(): string[] {
+    return this.unexpected.splice(0)
+  }
 
   /** Change an order on the server only, as another staff member would. */
   setServerStatus(id: number, status: Status) {
@@ -46,17 +68,23 @@ export class FakeBackend {
   }
 
   async attach(page: Page, baseURL: string) {
-    const origin = new URL(baseURL).origin
-    await page.route((url) => url.origin !== origin, async (route) => {
-      this.unexpected.push(`request to another host: ${route.request().url()}`)
-      await route.abort()
-    })
+    this.origin = new URL(baseURL).origin
+    await page.route((url) => url.origin !== this.origin, (route) => this.refuseOtherHost(route))
+    // Playwright tries the newest route first, so this one also sees API calls to other
+    // hosts; it hands them to the same refusal.
     await page.route('**/api/**', (route) => this.handle(route))
+  }
+
+  private async refuseOtherHost(route: Route) {
+    this.unexpected.push(`request to another host: ${route.request().method()} ${route.request().url()}`)
+    await route.abort()
   }
 
   private async handle(route: Route) {
     const request = route.request()
-    const { pathname } = new URL(request.url())
+    const url = new URL(request.url())
+    if (url.origin !== this.origin) return this.refuseOtherHost(route)
+    const { pathname } = url
     const recorded: RecordedRequest = {
       method: request.method(),
       path: pathname,
@@ -64,15 +92,16 @@ export class FakeBackend {
       authorization: request.headers()['authorization'],
     }
     this.requests.push(recorded)
-    const reply = this.answer(recorded)
-    await route.fulfill({ status: reply.status, contentType: 'application/json', body: JSON.stringify(reply.body) })
+    await route.fulfill(this.answer(recorded))
   }
 
   private answer(req: RecordedRequest): Reply {
     const key = `${req.method} ${req.path}`
+    if (this.failing.delete(key)) return serverError()
     if (key === 'POST /api/staff/auth/login/') return this.login(req.body)
-    if (req.path.startsWith('/api/staff/') && req.authorization !== `Token ${STAFF_TOKEN}`) {
-      return json(401, { detail: 'Authentication credentials were not provided.' })
+    if (req.path.startsWith('/api/staff/')) {
+      if (req.authorization === undefined) return json(401, { detail: 'Authentication credentials were not provided.' })
+      if (req.authorization !== `Token ${STAFF_TOKEN}` || !this.tokenValid) return json(401, { detail: 'Invalid token.' })
     }
     if (key === 'GET /api/staff/dashboard/') return json(200, dashboard)
     if (key === 'GET /api/staff/orders/') return json(200, [...this.orders.values()])

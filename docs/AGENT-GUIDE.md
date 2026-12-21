@@ -120,20 +120,30 @@ npm run e2e:update  # remake reference images: Linux (CI image) only
 ### Browser tests (Playwright)
 
 - `e2e/` holds the browser tests: `order-flow.spec.ts` (the staff journey: sign in →
-  overview → orders → order detail → a status transition, plus a refused sign-in, a
-  transition the server refuses and final states) and `visual.spec.ts` (reference
-  images of the key screens at 1280x800).
+  overview → orders → order detail → a status transition; also cancelling, a refused
+  sign-in, an expired token, a transition the server refuses, server errors and final
+  states), `guard.spec.ts` (the fake backend refuses other hosts) and
+  `visual.spec.ts` (reference images of the key screens at 1280x800).
+- The tests run against the production build (`vite build && vite preview` on port
+  4175), started fresh by Playwright on every run.
 - Every API call is answered by `e2e/fakeBackend.ts` with contract-shaped data from
   `e2e/fixtures.ts`. An API call it does not know, or a request to another host,
   fails the test: a new endpoint needs a route and a fixture there, shaped exactly
   like its schema in `../jagagery/contract/openapi.yaml`.
 - **Visual references are made on Linux in CI.** `visual.spec.ts` is skipped on
   Windows and macOS; never commit images made there. Images live in
-  `e2e/__screenshots__/` (no platform in the name) and must match exactly.
+  `e2e/__screenshots__/` (no platform in the name) and must match exactly
+  (`threshold: 0`, `maxDiffPixelRatio: 0`). To make or change them, let the CI run
+  fail, take the images from its `playwright-results` artifact, commit them, re-run.
 - First run on a machine: `npx playwright install chromium`. Results go to
   `test-results/` (a screenshot per step) and `playwright-report/`; both are ignored
   by git and uploaded by CI.
 - Vitest does not run `e2e/` (`vite.config.ts` excludes it), so `npm test` is unchanged.
+- Limit: `e2e/` is not type-checked. `tsconfig.json` covers `src` only, and checking
+  the tests would need `@types/node`, which is not a dependency. Playwright strips
+  the types and runs them, so a type error there shows only as a runtime failure.
+- A test marked `test.fail(...)` records a known gap: it must keep failing until
+  the fix lands, and the fix removes that line.
 
 ## Definition of done
 
