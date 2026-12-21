@@ -25,6 +25,7 @@ skip/delete/weaken a test, `--no-verify`, force-push.
 - sign-in: `src/components/Login.tsx`, `src/components/Signup.tsx`
 - the token handling in `src/staffApi.ts`
 - `src/transitions.ts` (which order status may follow which)
+- CI fails a PR that changes these or `.github/` until the founder adds the `protected-code-ok` label; never add it yourself
 
 This console has no payment code; refunds and payments are backend-only.
 
