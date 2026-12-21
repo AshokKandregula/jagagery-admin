@@ -78,7 +78,12 @@ npx vitest run -t "GST rate"               # tests whose name matches
 npx tsc -b                                 # type check only
 npm run build                              # tsc -b && vite build (must be clean)
 npm run dev                                # dev server
+npm run e2e                                # Playwright browser tests, fake backend (e2e/)
 ```
+
+Browser tests answer every API call from `e2e/fakeBackend.ts`; an unknown call fails.
+Visual reference images are made and compared on Linux in CI only; never commit
+images made on Windows or macOS (`npm run e2e:update` runs on Linux).
 
 Test first: write the test beside the code (`*.test.ts(x)`), run it and see it
 fail, then make it pass. Run the one file while working, `npm test` and the build before the PR.

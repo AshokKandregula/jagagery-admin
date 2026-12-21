@@ -113,7 +113,27 @@ npm install
 npm test          # vitest run — must pass
 npm run build     # tsc -b && vite build — must be clean (this is the type check)
 npm run dev       # local dev server
+npm run e2e       # Playwright browser tests (e2e/), fake backend, Chromium
+npm run e2e:update  # remake reference images: Linux (CI image) only
 ```
+
+### Browser tests (Playwright)
+
+- `e2e/` holds the browser tests: `order-flow.spec.ts` (the staff journey: sign in →
+  overview → orders → order detail → a status transition, plus a refused sign-in, a
+  transition the server refuses and final states) and `visual.spec.ts` (reference
+  images of the key screens at 1280x800).
+- Every API call is answered by `e2e/fakeBackend.ts` with contract-shaped data from
+  `e2e/fixtures.ts`. An API call it does not know, or a request to another host,
+  fails the test: a new endpoint needs a route and a fixture there, shaped exactly
+  like its schema in `../jagagery/contract/openapi.yaml`.
+- **Visual references are made on Linux in CI.** `visual.spec.ts` is skipped on
+  Windows and macOS; never commit images made there. Images live in
+  `e2e/__screenshots__/` (no platform in the name) and must match exactly.
+- First run on a machine: `npx playwright install chromium`. Results go to
+  `test-results/` (a screenshot per step) and `playwright-report/`; both are ignored
+  by git and uploaded by CI.
+- Vitest does not run `e2e/` (`vite.config.ts` excludes it), so `npm test` is unchanged.
 
 ## Definition of done
 
@@ -134,6 +154,10 @@ npm run dev       # local dev server
 | Check | What it runs |
 |-------|--------------|
 | `test` | `npm ci` → `npm test` → `npm run build` (Node 20) |
+| `e2e` | `.github/workflows/e2e.yml`: `npm ci` → install Chromium → `npm run e2e`; uploads `test-results/` and `playwright-report/` (14 days) |
+
+`e2e` is a separate workflow because the local CI (`jagagery-ci`) runs `ci.yml`
+only. Branch protection should require `e2e` as well as `test`.
 
 `main` is protected: PR required, `test` required with the branch up to date,
 conversations resolved, no bypass (admins included), no force pushes. GitHub
