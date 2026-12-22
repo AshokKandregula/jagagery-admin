@@ -8,3 +8,4 @@ src/components/Signup.tsx
 src/staffApi.ts
 src/transitions.ts
 .github/*
+# Rehearsal: this line exists only on a throwaway draft PR.
