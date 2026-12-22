@@ -64,4 +64,30 @@ describe('<Orders>', () => {
 
     await waitFor(() => expect(onAuthLost).toHaveBeenCalled())
   })
+
+  it('says there are no orders when the list loaded and is empty', async () => {
+    vi.mocked(api.fetchOrders).mockResolvedValue([])
+
+    renderOrders({ onAuthLost: vi.fn() })
+
+    expect(await screen.findByText('No orders yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows only the error when the load fails, and Refresh tries again', async () => {
+    vi.mocked(api.fetchOrders)
+      .mockRejectedValueOnce(new Error('Could not load orders (500).'))
+      .mockResolvedValueOnce([pendingOrder])
+
+    renderOrders({ onAuthLost: vi.fn() })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load orders (500).')
+    expect(screen.queryByText('Loading orders…')).not.toBeInTheDocument()
+    expect(screen.queryByText('No orders yet.')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect(await screen.findByText('VAJ-24119')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
