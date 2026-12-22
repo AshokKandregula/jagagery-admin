@@ -11,6 +11,7 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   useEffect(() => {
@@ -19,11 +20,13 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
 
   async function load() {
     setLoading(true)
+    setLoadFailed(false)
     setError('')
     try {
       setOrders(await fetchOrders())
     } catch (err) {
       if (err instanceof AuthError) return onAuthLost()
+      setLoadFailed(true)
       setError(err instanceof Error ? err.message : 'Could not load orders.')
     } finally {
       setLoading(false)
@@ -43,8 +46,6 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
       setBusyId(null)
     }
   }
-
-  const loadFailed = error !== '' && orders.length === 0
 
   return (
     <>

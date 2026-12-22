@@ -16,10 +16,10 @@ The goal is that each row ends as an automatic check, so it never happens again.
 
 | Week (from Monday) | Corrections | Failures | Now `check` |
 |--------------------|-------------|----------|-------------|
-| — | 0 | 0 | 0 |
+| 2026-12-21 | 0 | 1 | 0 |
 
 ## Log
 
 | Date | Type | What happened | Root cause | Prevention | Status | Ref |
 |------|------|---------------|------------|------------|--------|-----|
-| — | — | No entries yet | — | — | — | — |
+| 2026-12-22 | failure | `npm run e2e` failed all 15 tests in the cloud box before any page opened | The pinned Playwright 1.66.1 wants browser build 1260 and ffmpeg 1013; the box has 1243 and 1011. The reference images also differ there on unchanged `main` (known: fonts) | In the cloud, run `e2e/` with a config outside the repo that sets `launchOptions.executablePath` to the installed browser and `video: 'off'`; judge the reference images in CI only | open | #13 |

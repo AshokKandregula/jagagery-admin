@@ -79,15 +79,53 @@ describe('<Orders>', () => {
       .mockRejectedValueOnce(new Error('Could not load orders (500).'))
       .mockResolvedValueOnce([pendingOrder])
 
+    const user = userEvent.setup()
     renderOrders({ onAuthLost: vi.fn() })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load orders (500).')
     expect(screen.queryByText('Loading orders…')).not.toBeInTheDocument()
     expect(screen.queryByText('No orders yet.')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
     expect(await screen.findByText('VAJ-24119')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows only the error when a refresh fails after orders were listed', async () => {
+    vi.mocked(api.fetchOrders)
+      .mockResolvedValueOnce([pendingOrder])
+      .mockRejectedValueOnce(new Error('Could not load orders (500).'))
+
+    const user = userEvent.setup()
+    renderOrders({ onAuthLost: vi.fn() })
+    await screen.findByText('VAJ-24119')
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load orders (500).')
+    expect(screen.queryByText('VAJ-24119')).not.toBeInTheDocument()
+    expect(screen.queryByText('No orders yet.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the orders listed when a status change fails', async () => {
+    vi.mocked(api.fetchOrders).mockResolvedValue([pendingOrder])
+    vi.mocked(api.updateOrderStatus).mockRejectedValue(new Error('Could not update the order (500).'))
+
+    const user = userEvent.setup()
+    renderOrders({ onAuthLost: vi.fn() })
+    await user.click(await screen.findByRole('button', { name: 'Packed' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not update the order (500).')
+    expect(screen.getByText('VAJ-24119')).toBeInTheDocument()
+  })
+
+  it('does not say there are no orders while they are still loading', () => {
+    vi.mocked(api.fetchOrders).mockReturnValue(new Promise(() => {}))
+
+    renderOrders({ onAuthLost: vi.fn() })
+
+    expect(screen.getByText('Loading orders…')).toBeInTheDocument()
+    expect(screen.queryByText('No orders yet.')).not.toBeInTheDocument()
   })
 })
