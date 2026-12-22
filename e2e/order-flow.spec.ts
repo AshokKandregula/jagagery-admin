@@ -128,7 +128,6 @@ test.describe('staff order journey', () => {
   })
 
   test('a server error on the orders list shows the failure, not an empty list', async ({ page, backend }) => {
-    test.fail(true, 'known gap: Orders.tsx shows "No orders yet." under the load error (C-23); remove this line with the fix')
     await signIn(page)
     await expect(page.getByRole('heading', { name: 'Good morning.' })).toBeVisible()
 

@@ -11,6 +11,7 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   useEffect(() => {
@@ -19,11 +20,13 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
 
   async function load() {
     setLoading(true)
+    setLoadFailed(false)
     setError('')
     try {
       setOrders(await fetchOrders())
     } catch (err) {
       if (err instanceof AuthError) return onAuthLost()
+      setLoadFailed(true)
       setError(err instanceof Error ? err.message : 'Could not load orders.')
     } finally {
       setLoading(false)
@@ -58,55 +61,57 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
 
       {error && <div className="error" role="alert">{error}</div>}
 
-      <div className="panel">
-        {loading ? (
-          <div className="loading">Loading orders…</div>
-        ) : orders.length === 0 ? (
-          <div className="loading">No orders yet.</div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th><th>Customer</th><th>Items</th><th>Total</th>
-                <th>Placed</th><th>Status</th><th>Advance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const moves = nextStatuses(o.status)
-                return (
-                  <tr key={o.id}>
-                    <td><Link to={`/orders/${o.id}`}>{o.code}</Link></td>
-                    <td>{o.ship_name}<div className="muted">{o.ship_city}, {o.ship_state}</div></td>
-                    <td>{o.items.reduce((n, it) => n + it.quantity, 0)}</td>
-                    <td>₹{o.total}</td>
-                    <td>{new Date(o.created_at).toLocaleDateString()}</td>
-                    <td><span className={`badge status-${o.status}`}>{o.status_display}</span></td>
-                    <td>
-                      {moves.length === 0 ? (
-                        <span className="muted">—</span>
-                      ) : (
-                        <div className="actions">
-                          {moves.map((s) => (
-                            <button
-                              key={s}
-                              className="action"
-                              disabled={busyId === o.id}
-                              onClick={() => void advance(o, s)}
-                            >
-                              {STATUS_LABEL[s]}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {!loadFailed && (
+        <div className="panel">
+          {loading ? (
+            <div className="loading">Loading orders…</div>
+          ) : orders.length === 0 ? (
+            <div className="loading">No orders yet.</div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th><th>Customer</th><th>Items</th><th>Total</th>
+                  <th>Placed</th><th>Status</th><th>Advance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => {
+                  const moves = nextStatuses(o.status)
+                  return (
+                    <tr key={o.id}>
+                      <td><Link to={`/orders/${o.id}`}>{o.code}</Link></td>
+                      <td>{o.ship_name}<div className="muted">{o.ship_city}, {o.ship_state}</div></td>
+                      <td>{o.items.reduce((n, it) => n + it.quantity, 0)}</td>
+                      <td>₹{o.total}</td>
+                      <td>{new Date(o.created_at).toLocaleDateString()}</td>
+                      <td><span className={`badge status-${o.status}`}>{o.status_display}</span></td>
+                      <td>
+                        {moves.length === 0 ? (
+                          <span className="muted">—</span>
+                        ) : (
+                          <div className="actions">
+                            {moves.map((s) => (
+                              <button
+                                key={s}
+                                className="action"
+                                disabled={busyId === o.id}
+                                onClick={() => void advance(o, s)}
+                              >
+                                {STATUS_LABEL[s]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </>
   )
 }
