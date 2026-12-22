@@ -27,6 +27,16 @@ jobs:
       - run: npm run e2e
       # Screenshots of every step, video and trace of any failure, and the screen
       # images (new or current) for the bootstrap above.
+      # THROWAWAY (never merged): print the Linux reference images into the log,
+      # because the cloud session that made this branch cannot reach artifacts.
+      - name: Print reference images
+        if: always()
+        run: |
+          tar czf /tmp/refs.tgz e2e/__screenshots__
+          sha256sum /tmp/refs.tgz
+          echo "REFS-BEGIN"
+          base64 -w 3000 /tmp/refs.tgz
+          echo "REFS-END"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
