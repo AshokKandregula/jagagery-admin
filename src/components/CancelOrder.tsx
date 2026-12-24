@@ -39,7 +39,7 @@ export function CancelOrder({ orderId, startsOpen, onCancelled, onFailed, onAuth
   }
 
   return (
-    <section className="panel" aria-label="Cancel this order">
+    <section className="panel order-panel" aria-label="Cancel this order">
       <h2>Cancel this order</h2>
       <p>The packs go back to their lots. An online payment goes back to the customer in full, by itself.</p>
       {!isOpen ? (

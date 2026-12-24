@@ -185,9 +185,9 @@ table tr:hover td { background: #faf6f0; }
 .order-form .admin-button { min-height: 44px; }
 .order-form .refund-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .order-form .refund-choice input { width: auto; min-height: 0; accent-color: var(--brand); }
-.panel h3 { margin: 18px 0 8px; font-size: 14px; }
-.panel > .admin-button,.table-scroll + .admin-button { min-height: 44px; margin-top: 14px; }
-.table-scroll .action { min-height: 44px; margin-left: 10px; }
+.order-panel h3 { margin: 18px 0 8px; font-size: 14px; }
+.order-panel > .admin-button { min-height: 44px; margin-top: 14px; }
+.order-panel .table-scroll .action { min-height: 44px; margin-left: 10px; }
 .order-facts { display: grid; gap: 8px; margin: 0 0 14px; }
 .order-facts div { display: flex; gap: 12px; }
 .order-facts dt { flex: 0 0 120px; color: var(--soft); }

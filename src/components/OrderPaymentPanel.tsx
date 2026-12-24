@@ -40,14 +40,14 @@ export function OrderPaymentPanel({ order, readAgain, onAuthLost }: OrderPayment
   }
 
   if (payment === null) {
-    return <section className="panel" aria-label="Payment"><h2>Payment</h2><p>No payment was started for this order.</p></section>
+    return <section className="panel order-panel" aria-label="Payment"><h2>Payment</h2><p>No payment was started for this order.</p></section>
   }
   const isCash = payment.provider === 'COD'
   // Money of a cancelled or switched order goes back in full from its own panel.
   const canRefund = isAboveZero(payment.refundable_amount)
     && order.status !== 'CANCELLED' && !isAboveZero(order.refund_due)
   return (
-    <section className="panel" aria-label="Payment">
+    <section className="panel order-panel" aria-label="Payment">
       <h2>Payment</h2>
       <dl className="order-facts">
         <div><dt>Paid with</dt><dd>{payment.provider_display}</dd></div>
