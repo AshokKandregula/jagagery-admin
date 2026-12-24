@@ -8,6 +8,7 @@ import {
   createProduct,
   fetchOrders,
   login,
+  saveProductLabel,
   setProductGstRate,
   setToken,
   signup,
@@ -234,5 +235,31 @@ describe('staffApi', () => {
     expect(init?.method).toBe('PATCH')
     expect(JSON.parse(init?.body as string)).toEqual({ gst_rate: '12' })
     expect((init?.headers as Record<string, string>).Authorization).toBe('Token tok-123')
+  })
+})
+
+describe('product label facts', () => {
+  it('puts the whole form to the label path of the product', async () => {
+    const stored = { country_of_origin: 'India', organic_certificate: null, problem: '' }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      { ok: true, status: 200, json: async () => stored } as Response,
+    )
+    const input = { country_of_origin: 'India', organic_certificate: null }
+
+    expect(await saveProductLabel(7, input)).toEqual(stored)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/staff/products/7/label/')
+    expect(init?.method).toBe('PUT')
+    expect(JSON.parse(String(init?.body))).toEqual(input)
+  })
+
+  it('names the certificate field a refusal is about', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false, status: 400,
+      json: async () => ({ organic_certificate: { valid_until_on: ['Date has wrong format.'] } }),
+    } as Response)
+    await expect(saveProductLabel(7, { country_of_origin: '', organic_certificate: null }))
+      .rejects.toThrow('Last valid day: Date has wrong format.')
   })
 })

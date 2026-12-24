@@ -93,6 +93,9 @@ const FIELD_LABELS: Record<string, string> = {
   variant: 'Variant',
   batch: 'Lot',
   quantity: 'Pack quantity',
+  number: 'Certificate number',
+  certifier: 'Certified by',
+  valid_until_on: 'Last valid day',
 }
 
 function scalarMessage(value: unknown): string | undefined {
@@ -307,6 +310,25 @@ export const publishProduct = (id: number) =>
   request<StaffProduct>(`products/${id}/publish/`, { method: 'POST' })
 export const unpublishProduct = (id: number) =>
   request<StaffProduct>(`products/${id}/unpublish/`, { method: 'POST' })
+export const fetchProduct = (id: number) => request<StaffProduct>(`products/${id}/`)
+
+// contract: StaffProductLabel. An empty text or a null certificate is not recorded.
+export interface OrganicCertificate {
+  number: string
+  certifier: string
+  valid_until_on: string
+}
+export interface ProductLabelInput {
+  country_of_origin: string
+  organic_certificate: OrganicCertificate | null
+}
+export interface ProductLabelFacts extends ProductLabelInput {
+  // Why the shop does not show the product because of its label; '' if it may.
+  problem: string
+}
+export const fetchProductLabel = (id: number) => request<ProductLabelFacts>(`products/${id}/label/`)
+export const saveProductLabel = (id: number, data: ProductLabelInput) =>
+  request<ProductLabelFacts>(`products/${id}/label/`, { method: 'PUT', body: JSON.stringify(data) })
 export const setProductGstRate = (id: number, gst_rate: string) =>
   request<StaffProduct>(`products/${id}/gst-rate/`, {
     method: 'PATCH',

@@ -130,6 +130,8 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
                       <button className="action" disabled={rowBusy} onClick={() => void toggle(p)}>
                         {p.is_published ? 'Unpublish' : 'Publish'}
                       </button>
+                      {' '}
+                      <Link to={`/products/${p.id}/label`} aria-label={`Label facts of ${p.name}`}>Label facts</Link>
                     </td>
                   </tr>
                 )

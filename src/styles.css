@@ -154,6 +154,8 @@ table tr:hover td { background: #faf6f0; }
 .variant-card { position: relative; margin: 0; border: 1px solid var(--line); padding: 22px 18px 18px; }
 .variant-card legend { padding: 0 7px; color: var(--brand); font: 600 17px Georgia,serif; }
 .variant-grid { display: grid; grid-template-columns: 1.2fr repeat(4,1fr) auto; gap: 13px; align-items: end; }
+.form-grid .check-label { display: flex; align-items: center; gap: 8px; }
+.form-grid .check-label input { width: auto; }
 .variant-grid .check-label { display: flex; align-items: center; gap: 8px; min-height: 41px; white-space: nowrap; }
 .variant-grid .check-label input { width: auto; }
 .variant-remove { position: absolute; top: -13px; right: 12px; min-width: 44px; min-height: 44px; border: 0; background: white; color: var(--danger); padding: 4px 7px; cursor: pointer; font-size: 11px; }
