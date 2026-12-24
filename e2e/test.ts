@@ -33,3 +33,17 @@ export async function signIn(page: Page, password = STAFF_PASSWORD) {
 export async function openFromNav(page: Page, label: string) {
   await page.getByRole('navigation').getByRole('link', { name: new RegExp(`${label}$`) }).click()
 }
+
+/** Open a console screen at this width, through the menu button on a phone. */
+export async function openAtWidth(page: Page, width: number, label: string) {
+  if (width < 760) await page.getByRole('button', { name: /Menu/ }).click()
+  await openFromNav(page, label)
+  if (width < 760) await expect(page.getByRole('navigation')).not.toBeInViewport()   // the menu slid away
+}
+
+export async function expectNoSidewaysScroll(page: Page) {
+  const isWider = await page.evaluate(() => (
+    document.documentElement.scrollWidth > document.documentElement.clientWidth
+  ))
+  expect(isWider, 'the page scrolls sideways').toBe(false)
+}

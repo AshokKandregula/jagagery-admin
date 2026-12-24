@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import type { StaffUser } from './staffApi'
 
-const NAV = [{ to: '/', label: 'Overview', mark: 'O', end: true }, { to: '/orders', label: 'Orders', mark: '↗' }, { to: '/batches', label: 'Batches & lots', mark: 'B' }, { to: '/products', label: 'Products', mark: 'P' }, { to: '/inventory', label: 'Inventory', mark: 'I' }, { to: '/wholesale', label: 'Wholesale', mark: 'W' }, { to: '/discounts', label: 'Discounts', mark: '%' }, { to: '/compliance', label: 'Compliance', mark: 'C' }]
+const NAV = [{ to: '/', label: 'Overview', mark: 'O', end: true }, { to: '/sales', label: 'Sales', mark: '₹' }, { to: '/orders', label: 'Orders', mark: '↗' }, { to: '/customers', label: 'Customers', mark: 'Cu' }, { to: '/batches', label: 'Batches & lots', mark: 'B' }, { to: '/products', label: 'Products', mark: 'P' }, { to: '/inventory', label: 'Inventory', mark: 'I' }, { to: '/wholesale', label: 'Wholesale', mark: 'W' }, { to: '/discounts', label: 'Discounts', mark: '%' }, { to: '/compliance', label: 'Compliance', mark: 'C' }]
 
 export function LayoutRevamp({ user, onSignOut }: { user: StaffUser | null; onSignOut: () => void }) {
   const [open, setOpen] = useState(false)

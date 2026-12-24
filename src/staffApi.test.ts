@@ -7,7 +7,11 @@ import {
   createLabReport,
   createProduct,
   fetchOrders,
+  fetchCustomer,
+  fetchSales,
+  fetchSalesOrders,
   login,
+  searchCustomers,
   setProductGstRate,
   setToken,
   signup,
@@ -234,5 +238,38 @@ describe('staffApi', () => {
     expect(init?.method).toBe('PATCH')
     expect(JSON.parse(init?.body as string)).toEqual({ gst_rate: '12' })
     expect((init?.headers as Record<string, string>).Authorization).toBe('Token tok-123')
+  })
+
+  it('asks for the sales of a period and for the orders behind a number', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {}))
+
+    await fetchSales({ period: 'week', group: 'day' })
+    await fetchSalesOrders({ set: 'UPI', first_day: '2026-06-15', last_day: '2026-06-16' })
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/staff/sales/?period=week&group=day',
+      '/api/staff/sales/orders/?set=UPI&first_day=2026-06-15&last_day=2026-06-16',
+    ])
+  })
+
+  it('says why the server refused a period', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(400, { last_day: ['Choose at most 366 days.'] }),
+    )
+
+    await expect(fetchSales({ period: 'custom' })).rejects.toThrow('Last day: Choose at most 366 days.')
+  })
+
+  it('never puts a searched phone number in the address', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {}))
+
+    await searchCustomers({ search: '9000000001', sort: 'SPENT', page: 2 })
+    await fetchCustomer(7)
+
+    const [[url, init], [detailUrl]] = fetchMock.mock.calls
+    expect(url).toBe('/api/staff/customers/search/')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ search: '9000000001', sort: 'SPENT', page: 2 })
+    expect(detailUrl).toBe('/api/staff/customers/7/')
   })
 })

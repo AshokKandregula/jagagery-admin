@@ -195,3 +195,74 @@ export const batches = [
 export const inventory = [
   { id: 41, variant: 31, variant_label: 'Block 500 g', batch: 21, batch_code: 'LOT-2026-12-A', product_name: 'Anakapalli block jaggery', sku: 'BLK-500', form: 'BLOCK', pack_size_grams: 500, quantity: 40, allocated_kg: '20.000', is_sellable: true, updated_at: '2026-12-15T10:00:00+05:30' },
 ]
+
+// StaffSales (with StaffSalesSummary, StaffSalesAmount, StaffSalesBar and StaffSalesStatus inside).
+// Worked out by hand: 452.00 cash + 800.00 UPI + 580.00 card - 100.00 refunded = 1732.00.
+export const sales = {
+  group: 'day',
+  current: { first_day: '2026-12-14', last_day: '2026-12-16', total_sales: '1732.00', orders: 4, average_order: '433.00', gst: '82.00', customers: 5, new_customers: 2 },
+  previous: { first_day: '2026-12-07', last_day: '2026-12-09', total_sales: '1240.00', orders: 3, average_order: '413.33', gst: '59.05', customers: 3, new_customers: 3 },
+  payment_types: [
+    { type: 'CASH', orders: 1, amount: '452.00' },
+    { type: 'UPI', orders: 2, amount: '800.00' },
+    { type: 'CARD', orders: 1, amount: '580.00' },
+    { type: 'NETBANKING', orders: 0, amount: '0.00' },
+    { type: 'OTHER_ONLINE', orders: 0, amount: '0.00' },
+  ],
+  refunds: { orders: 1, amount: '100.00' },
+  cash_to_collect: { orders: 2, amount: '690.00' },
+  outside_sales: { paid: { orders: 1, amount: '220.00' }, given_back: { orders: 1, amount: '220.00' } },
+  undated_cash: { orders: 1, amount: '245.00' },
+  chart: [
+    { first_day: '2026-12-14', last_day: '2026-12-14', orders: 2, amount: '980.00' },
+    { first_day: '2026-12-15', last_day: '2026-12-15', orders: 0, amount: '0.00' },
+    { first_day: '2026-12-16', last_day: '2026-12-16', orders: 2, amount: '752.00' },
+  ],
+  statuses: [
+    { status: 'PENDING', status_display: 'To pack', orders: 2 },
+    { status: 'PACKED', status_display: 'Packed', orders: 1 },
+    { status: 'SHIPPED', status_display: 'Shipped', orders: 1 },
+    { status: 'DELIVERED', status_display: 'Delivered', orders: 1 },
+    { status: 'CANCELLED', status_display: 'Cancelled', orders: 1 },
+  ],
+}
+
+// StaffSalesOrders
+export const salesOrders = {
+  count: 1,
+  amount: '580.00',
+  rows: [
+    { order: 1003, code: 'JAG-1003', customer_name: 'Test Customer 1003', happened_at: '2026-12-16T09:30:00Z', kind: 'SALE', status: 'DELIVERED', status_display: 'Delivered', amount: '580.00' },
+  ],
+}
+
+// StaffCustomerPage
+export const customerPage = {
+  count: 2,
+  page: 1,
+  page_size: 20,
+  results: [
+    { id: 51, name: 'Test Customer 1003', phone_last4: '0001', city: 'Visakhapatnam', joined_at: '2026-12-01T06:30:00Z', orders: 1, spent: '580.00', last_order_at: '2026-12-13T04:00:00Z' },
+    { id: 52, name: '', phone_last4: '0002', city: '', joined_at: '2026-12-10T06:30:00Z', orders: 0, spent: '0.00', last_order_at: null },
+  ],
+}
+
+const customerAddress = { name: 'Test Customer 1003', phone: '+919000000001', line: '1 Test Street, opposite the old mill gate', city: 'Visakhapatnam', pincode: '530001', state: 'Andhra Pradesh' }
+
+// StaffCustomer
+export const customer = {
+  id: 51,
+  name: 'Test Customer 1003',
+  phone: '+919000000001',
+  joined_at: '2026-12-01T06:30:00Z',
+  consents: [
+    { purpose: 'FULFILMENT', purpose_display: 'Order fulfilment', granted: true, answered_at: '2026-12-01T06:30:00Z' },
+    { purpose: 'MARKETING', purpose_display: 'Marketing messages', granted: false, answered_at: '2026-12-01T06:30:00Z' },
+  ],
+  totals: { orders: 1, spent: '580.00', cancelled_orders: 0, refunded: '0.00' },
+  saved_addresses: [],
+  order_addresses: [customerAddress],
+  orders: [
+    { id: 1003, code: 'JAG-1003', created_at: '2026-12-13T04:00:00Z', amount: '580.00', payment_method_display: 'Card', payment_display: 'Paid', status: 'DELIVERED', status_display: 'Delivered' },
+  ],
+}

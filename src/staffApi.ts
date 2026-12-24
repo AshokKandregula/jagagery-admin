@@ -445,6 +445,122 @@ export interface Dashboard {
 }
 export const fetchDashboard = () => request<Dashboard>('dashboard/')
 
+// --- Sales -------------------------------------------------------------------
+export type SalesPeriod = 'today' | 'week' | 'month' | 'custom'
+export type SalesGroup = 'day' | 'week' | 'month'
+export type PaymentType = 'CASH' | 'UPI' | 'CARD' | 'NETBANKING' | 'OTHER_ONLINE'
+/** A number of the sales page whose orders can be opened. */
+export type SalesSet =
+  | 'TOTAL' | 'ORDERS' | PaymentType | 'REFUNDS' | 'CASH_TO_COLLECT' | 'CASH_UNDATED'
+  | 'OUTSIDE_PAID' | 'OUTSIDE_GIVEN_BACK' | 'CUSTOMERS' | 'NEW_CUSTOMERS' | OrderStatus
+
+export interface SalesQuery {
+  period: SalesPeriod
+  first_day?: string
+  last_day?: string
+  group?: SalesGroup
+}
+// contract: StaffSalesAmount
+export interface SalesAmount { orders: number; amount: string }
+// contract: StaffSalesSummary
+export interface SalesSummary {
+  first_day: string
+  last_day: string
+  total_sales: string
+  orders: number
+  average_order: string
+  gst: string
+  customers: number
+  new_customers: number
+}
+// contract: StaffSalesBar
+export interface SalesBar extends SalesAmount { first_day: string; last_day: string }
+// contract: StaffSales
+export interface Sales {
+  group: SalesGroup
+  current: SalesSummary
+  previous: SalesSummary
+  payment_types: (SalesAmount & { type: PaymentType })[]
+  refunds: SalesAmount
+  cash_to_collect: SalesAmount
+  outside_sales: { paid: SalesAmount; given_back: SalesAmount }
+  undated_cash: SalesAmount
+  chart: SalesBar[]
+  statuses: { status: OrderStatus; status_display: string; orders: number }[]
+}
+export interface SalesOrdersQuery { set: SalesSet; first_day: string; last_day: string }
+// contract: StaffSalesOrders
+export interface SalesOrders {
+  count: number
+  amount: string
+  rows: {
+    order: number
+    code: string
+    customer_name: string
+    happened_at: string
+    kind: string
+    status: OrderStatus
+    status_display: string
+    amount: string
+  }[]
+}
+export const fetchSales = (query: SalesQuery) =>
+  request<Sales>(`sales/?${new URLSearchParams({ ...query })}`)
+export const fetchSalesOrders = (query: SalesOrdersQuery) =>
+  request<SalesOrders>(`sales/orders/?${new URLSearchParams({ ...query })}`)
+
+// --- Customers (read only) -----------------------------------------------------
+export type CustomerSort = 'NEWEST' | 'LAST_ORDER' | 'SPENT'
+// contract: StaffCustomerSearch
+export interface CustomerSearch { search: string; sort: CustomerSort; page: number }
+// contract: StaffCustomerRow
+export interface CustomerRow {
+  id: number
+  name: string
+  phone_last4: string
+  city: string
+  joined_at: string
+  orders: number
+  spent: string
+  last_order_at: string | null
+}
+// contract: StaffCustomerPage
+export interface CustomerPage { count: number; page: number; page_size: number; results: CustomerRow[] }
+// contract: StaffOrderAddress
+export interface CustomerAddress {
+  name: string
+  phone: string
+  line: string
+  city: string
+  pincode: string
+  state: string
+}
+// contract: StaffCustomer
+export interface Customer {
+  id: number
+  name: string
+  phone: string
+  joined_at: string
+  consents: { purpose: string; purpose_display: string; granted: boolean; answered_at: string }[]
+  totals: { orders: number; spent: string; cancelled_orders: number; refunded: string }
+  saved_addresses: (CustomerAddress & { id: number })[]
+  order_addresses: CustomerAddress[]
+  orders: {
+    id: number
+    code: string
+    created_at: string
+    amount: string
+    payment_method_display: string
+    payment_display: string
+    status: OrderStatus
+    status_display: string
+  }[]
+}
+// The search goes in the body: it can be a phone number, and addresses are logged.
+export const searchCustomers = (query: CustomerSearch) =>
+  request<CustomerPage>('customers/search/', { method: 'POST', body: JSON.stringify(query) })
+export const fetchCustomer = (id: number) => request<Customer>(`customers/${id}/`)
+
 export interface LotOrigin { id: number; batch: number; mill: string; farms: string }
 export interface ProductionStep { id: number; batch: number; label: string; detail: string; happened_on: string }
 export interface LotRecord {
