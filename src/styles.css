@@ -179,6 +179,15 @@ table tr:hover td { background: #faf6f0; }
 .login-card { border-radius: 0; width: min(440px,calc(100% - 36px)); padding: 44px; border-top: 5px solid var(--amber); }.login-card h1 { font: 600 32px Georgia,serif; }.login-card button[type=submit] { border-radius: 0; }
 
 @media (max-width: 1000px) { .admin-kpis { grid-template-columns: 1fr 1fr; }.overview-grid,.lot-grid { grid-template-columns: 1fr; }.overview-side { grid-template-columns: 1fr 1fr; }.lot-summary { grid-template-columns: 130px repeat(3,1fr); } }
+.order-form { display: grid; gap: 14px; max-width: 520px; justify-items: start; }
+.order-form label { display: grid; gap: 7px; width: 100%; font-size: 13px; font-weight: 700; }
+.order-form input,.order-form select { width: 100%; min-height: 44px; border: 1px solid var(--line); background: white; color: var(--ink); padding: 10px 11px; }
+.order-form .admin-button { min-height: 44px; }
+.order-facts { display: grid; gap: 8px; margin: 0 0 14px; }
+.order-facts div { display: flex; gap: 12px; }
+.order-facts dt { flex: 0 0 120px; color: var(--soft); }
+.order-facts dd { margin: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 1100px) { .variant-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.variant-grid .check-label { align-self: end; }.allocation-fields { grid-template-columns: 1fr 1fr; }.allocation-fields .admin-button { align-self: end; } }
 @media (max-width: 760px) {
   .shell { display: block; }.side { position: fixed; left: -270px; width: 248px; transition: left .2s; }.side.open { left: 0; }.admin-menu { display: block; position: sticky; top: 0; z-index: 20; width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 12px 18px; text-align: left; background: var(--panel); }.main { padding: 24px 16px 60px; }.admin-head { display: block; }.admin-actions { margin-top: 16px; }.overview-side { grid-template-columns: 1fr; }.lot-summary { grid-template-columns: 1fr 1fr; }.lot-ring { margin: 6px auto; }.inline-form { align-items: stretch; }.inline-form input,.inline-form select { flex: 1 1 45%; }.kpis { grid-template-columns: 1fr 1fr; }.form-grid,.variant-grid,.allocation-fields { grid-template-columns: 1fr; }.form-wide { grid-column: auto; }.variant-section-head { display: grid; align-items: stretch; }.form-actions .admin-button { flex: 1; }

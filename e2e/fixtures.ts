@@ -36,6 +36,14 @@ export const SERVER_TRANSITIONS: Record<Status, Status[]> = {
   CANCELLED: [],
 }
 
+// The reasons staff may give (Reason enum of StaffOrderCancel) and their labels.
+export const MILL_REASONS: Record<string, string> = {
+  CUSTOMER_ASKED: 'The customer asked for it',
+  OUT_OF_STOCK: 'Not enough stock',
+  CANNOT_DELIVER: 'We cannot deliver there',
+  OTHER: 'Another reason',
+}
+
 // Money as the server sends it, worked out by hand (no client arithmetic, C-19):
 // 180.00 a pack, 5% GST inside the price, 40.00 shipping.
 const MONEY = {
@@ -64,7 +72,18 @@ function blockItem(id: number, quantity: Quantity) {
   }
 }
 
-// OrderRead
+// StaffCancellation
+export interface Cancellation {
+  cancelled_by: string
+  cancelled_by_display: string
+  staff_name: string
+  reason: string
+  reason_display: string
+  note: string
+  cancelled_at: string
+}
+
+// StaffOrder
 function order(id: number, status: Status, payment_method: string, quantity: Quantity) {
   const item = blockItem(id * 10, quantity)
   return {
@@ -88,6 +107,10 @@ function order(id: number, status: Status, payment_method: string, quantity: Qua
     reserved_kg: MONEY[quantity].reserved_kg,
     items: [item],
     created_at: `2026-12-1${id % 10}T09:30:00+05:30`,
+    cancellation: null as Cancellation | null,
+    refund_state: status === 'CANCELLED' ? 'NOTHING_TO_REFUND' : null as string | null,
+    refund_state_display: status === 'CANCELLED' ? 'Nothing to refund' : '',
+    refund_due: '0.00',
   }
 }
 export type OrderRead = ReturnType<typeof order>

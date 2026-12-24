@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test'
 import {
-  batches, dashboard, inventory, makeOrders, products, SERVER_TRANSITIONS, STAFF_PASSWORD,
+  batches, dashboard, inventory, makeOrders, MILL_REASONS, products, SERVER_TRANSITIONS, STAFF_PASSWORD,
   STAFF_TOKEN, STAFF_USERNAME, staffUser, STATUS_DISPLAY, type OrderRead, type Status,
 } from './fixtures'
 
@@ -33,6 +33,7 @@ export class FakeBackend {
   private readonly orders = new Map<number, OrderRead>(makeOrders().map((o) => [o.id, o]))
   private readonly failing = new Set<string>()
   private tokenValid = true
+  private refundsWork = true
   private origin = ''
 
   /** The next `METHOD /path` request gets a 500, as an unhandled server error would. */
@@ -43,6 +44,11 @@ export class FakeBackend {
   /** The staff token stops working (expired or revoked on the server). */
   revokeToken() {
     this.tokenValid = false
+  }
+
+  /** Razorpay refuses refunds from now on, or takes them again. */
+  setRefundsWork(work: boolean) {
+    this.refundsWork = work
   }
 
   /** Return and forget the unexpected calls, for a test that makes one on purpose. */
@@ -116,6 +122,12 @@ export class FakeBackend {
       if (req.method === 'PATCH') return this.transition(id, req.body)
     }
 
+    const cancelPath = /^\/api\/staff\/orders\/(\d+)\/(cancel|retry-refund)\/$/.exec(req.path)
+    if (req.method === 'POST' && cancelPath && this.orders.has(Number(cancelPath[1]))) {
+      const id = Number(cancelPath[1])
+      return cancelPath[2] === 'cancel' ? this.cancel(id, req.body) : this.refund(id)
+    }
+
     const message = `the fake backend has no route for ${key}`
     this.unexpected.push(message)
     return json(501, { detail: message })
@@ -139,6 +151,37 @@ export class FakeBackend {
       return json(400, { detail: `Cannot move an order from ${current.status} to ${next.status}.` })
     }
     this.setServerStatus(id, next.status)
+    return json(200, this.order(id))
+  }
+
+  // staff/views.py StaffOrderViewSet.cancel: until the order is shipped, with a reason.
+  private cancel(id: number, body: unknown): Reply {
+    const { reason, note } = (body ?? {}) as { reason?: string; note?: string }
+    const reason_display = reason && MILL_REASONS[reason]
+    if (!reason_display) return json(400, { reason: [`"${String(reason)}" is not a valid choice.`] })
+    const current = this.order(id)
+    if (!SERVER_TRANSITIONS[current.status].includes('CANCELLED')) {
+      return json(400, { detail: `This order is ${current.status_display.toLowerCase()}, so it can no longer be cancelled.` })
+    }
+    this.setServerStatus(id, 'CANCELLED')
+    this.orders.set(id, {
+      ...this.order(id),
+      cancellation: {
+        cancelled_by: 'MILL', cancelled_by_display: 'The mill', staff_name: staffUser.first_name,
+        reason, reason_display, note: note ?? '', cancelled_at: '2026-12-24T19:40:00Z',
+      },
+    })
+    return this.refund(id)
+  }
+
+  private refund(id: number): Reply {
+    const current = this.order(id)
+    this.orders.set(id, {
+      ...current,
+      refund_state: this.refundsWork ? 'ON_ITS_WAY' : 'BEING_ARRANGED',
+      refund_state_display: this.refundsWork ? 'On its way' : 'Being arranged',
+      refund_due: this.refundsWork ? '0.00' : current.total,
+    })
     return json(200, this.order(id))
   }
 }

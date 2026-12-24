@@ -53,7 +53,23 @@ export interface Order {
   reserved_kg?: string
   // GST charged on the order, decided by the server. Absent on older API versions.
   tax?: string
+  // Who cancelled it, and what still has to go back. Absent on older API versions.
+  cancellation?: OrderCancellation | null
+  refund_state_display?: string
+  refund_due?: string
 }
+
+export interface OrderCancellation {
+  cancelled_by: 'CUSTOMER' | 'MILL' | 'SHOP'
+  cancelled_by_display: string
+  staff_name: string
+  reason: string
+  reason_display: string
+  note: string
+  cancelled_at: string
+}
+
+export type MillCancelReason = 'CUSTOMER_ASKED' | 'OUT_OF_STOCK' | 'CANNOT_DELIVER' | 'OTHER'
 
 const TOKEN_KEY = 'jaggery_staff_token'
 
@@ -93,6 +109,8 @@ const FIELD_LABELS: Record<string, string> = {
   variant: 'Variant',
   batch: 'Lot',
   quantity: 'Pack quantity',
+  reason: 'Reason',
+  note: 'Note',
 }
 
 function scalarMessage(value: unknown): string | undefined {
@@ -252,6 +270,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
+
+// --- Cancelling an order ----------------------------------------------------
+export const cancelOrder = (id: number, reason: MillCancelReason, note: string) =>
+  request<Order>(`orders/${id}/cancel/`, { method: 'POST', body: JSON.stringify({ reason, note }) })
+/** Send again what a cancelled order still owes its customer. Never sends more than that. */
+export const retryRefund = (id: number) =>
+  request<Order>(`orders/${id}/retry-refund/`, { method: 'POST' })
 
 // --- Products (catalog management) -----------------------------------------
 export interface Variant {

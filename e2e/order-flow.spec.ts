@@ -57,12 +57,46 @@ test.describe('staff order journey', () => {
     await expect(orderRow(page, 'JAG-1001').getByRole('button')).toHaveText(['Packed', 'Cancelled'])
     await orderRow(page, 'JAG-1001').getByRole('button', { name: 'Cancelled' }).click()
 
+    // The order's page asks for a reason first: nothing is cancelled with one press.
+    const confirm = page.getByRole('button', { name: 'Yes, cancel the order' })
+    await expect(confirm).toBeDisabled()
+    expect(backend.writes()).toEqual([])
+    await page.getByLabel('Reason').selectOption('Not enough stock')
+    await snap(page, '01-cancel-reason')
+    await confirm.click()
+
+    const panel = page.getByRole('region', { name: 'Cancelled' })
+    for (const fact of ['The mill (Test Lead)', 'Not enough stock', 'On its way']) {
+      await expect(panel.getByText(fact)).toBeVisible()
+    }
+    await snap(page, '02-order-cancelled')
+    expect(backend.writes()).toEqual([{
+      method: 'POST', path: '/api/staff/orders/1001/cancel/',
+      body: { reason: 'OUT_OF_STOCK', note: '' }, authorization: `Token ${STAFF_TOKEN}`,
+    }])
+
+    await page.getByRole('link', { name: '← Back to orders' }).click()
     await expect(await statusCell(page, 'JAG-1001')).toHaveText('Cancelled')
     await expect(orderRow(page, 'JAG-1001').getByRole('button')).toHaveCount(0)
-    await snap(page, '01-order-cancelled')
-
-    expect(backend.writes()).toEqual([patchTo(1001, 'CANCELLED')])
     expect(backend.order(1001).status).toBe('CANCELLED')
+  })
+
+  test('a refund that did not work is shown and tried again', async ({ page, backend }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    backend.setRefundsWork(false)
+    await signIn(page)
+    await expect(page.getByRole('heading', { name: 'Good morning.' })).toBeVisible()
+    await page.goto('/orders/1001?cancel')
+    await page.getByLabel('Reason').selectOption('Another reason')
+    await page.getByLabel('Note').fill('Ordered twice')
+    await page.getByRole('button', { name: 'Yes, cancel the order' }).click()
+
+    await expect(page.getByRole('alert')).toHaveText('₹400.00 has not gone back to the customer yet.')
+    await snap(page, '01-refund-failed-375')
+    backend.setRefundsWork(true)
+    await page.getByRole('button', { name: 'Try the refund again' }).click()
+    await expect(page.getByRole('region', { name: 'Cancelled' }).getByText('On its way')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
   test('a wrong password shows the error and stays on sign-in', async ({ page, backend }) => {

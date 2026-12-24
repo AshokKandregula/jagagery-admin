@@ -1,15 +1,20 @@
 import { useCallback } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { CancelOrder } from '../components/CancelOrder'
+import { CancelledOrder } from '../components/CancelledOrder'
+import { RefundDue } from '../components/RefundDue'
 import { fetchOrder } from '../staffApi'
+import { nextStatuses } from '../transitions'
 import { useResource } from '../useResource'
 
 // Full detail for one order: shipping snapshot, line items, and money breakdown.
 // Reached from the Orders queue (each order code links here).
 export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
   const { id } = useParams()
+  const [query] = useSearchParams()
   // Stable loader bound to this order id (useResource requires a stable function).
   const loader = useCallback(() => fetchOrder(Number(id)), [id])
-  const { data: order, loading, error } = useResource(loader, onAuthLost)
+  const { data: order, loading, error, setData } = useResource(loader, onAuthLost)
 
   return (
     <>
@@ -26,6 +31,8 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
         <div className="panel"><div className="loading">Loading order…</div></div>
       ) : (
         <>
+          {order.status === 'CANCELLED' && <CancelledOrder order={order} />}
+          <RefundDue order={order} onChanged={setData} onAuthLost={onAuthLost} />
           <div className="panel">
             <h2>Ship to</h2>
             <p className="ship">
@@ -61,6 +68,13 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
               <div className="grand"><span>Total</span><span>₹{order.total}</span></div>
             </div>
           </div>
+
+          {nextStatuses(order.status).includes('CANCELLED') && (
+            <CancelOrder
+              orderId={order.id} startsOpen={query.has('cancel')}
+              onCancelled={setData} onAuthLost={onAuthLost}
+            />
+          )}
         </>
       )}
     </>
