@@ -1,4 +1,5 @@
-import { barLabel, barWidths, formatRupees, groupOf } from '../sales'
+import { formatRupees } from '../format'
+import { barLabel, barWidths, groupOf } from '../sales'
 import type { Sales, SalesBar, SalesGroup } from '../staffApi'
 
 interface SalesChartProps {

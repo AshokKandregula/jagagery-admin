@@ -7,9 +7,11 @@ import {
   createLabReport,
   createProduct,
   fetchOrders,
+  fetchCustomer,
   fetchSales,
   fetchSalesOrders,
   login,
+  searchCustomers,
   setProductGstRate,
   setToken,
   signup,
@@ -256,5 +258,18 @@ describe('staffApi', () => {
     )
 
     await expect(fetchSales({ period: 'custom' })).rejects.toThrow('Last day: Choose at most 366 days.')
+  })
+
+  it('never puts a searched phone number in the address', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {}))
+
+    await searchCustomers({ search: '9000000001', sort: 'SPENT', page: 2 })
+    await fetchCustomer(7)
+
+    const [[url, init], [detailUrl]] = fetchMock.mock.calls
+    expect(url).toBe('/api/staff/customers/search/')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ search: '9000000001', sort: 'SPENT', page: 2 })
+    expect(detailUrl).toBe('/api/staff/customers/7/')
   })
 })

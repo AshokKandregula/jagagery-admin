@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test'
 import {
-  batches, dashboard, inventory, makeOrders, products, sales, salesOrders, SERVER_TRANSITIONS, STAFF_PASSWORD,
+  batches, customer, customerPage, dashboard, inventory, makeOrders, products, sales, salesOrders, SERVER_TRANSITIONS, STAFF_PASSWORD,
   STAFF_TOKEN, STAFF_USERNAME, staffUser, STATUS_DISPLAY, type OrderRead, type Status,
 } from './fixtures'
 
@@ -106,6 +106,8 @@ export class FakeBackend {
     if (key === 'GET /api/staff/dashboard/') return json(200, dashboard)
     if (key === 'GET /api/staff/sales/') return json(200, sales)
     if (key === 'GET /api/staff/sales/orders/') return json(200, salesOrders)
+    if (key === 'POST /api/staff/customers/search/') return json(200, customerPage)
+    if (key === 'GET /api/staff/customers/51/') return json(200, customer)
     if (key === 'GET /api/staff/orders/') return json(200, [...this.orders.values()])
     if (key === 'GET /api/staff/products/') return json(200, products)
     if (key === 'GET /api/staff/batches/') return json(200, batches)

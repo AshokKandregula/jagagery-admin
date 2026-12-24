@@ -509,6 +509,58 @@ export const fetchSales = (query: SalesQuery) =>
 export const fetchSalesOrders = (query: SalesOrdersQuery) =>
   request<SalesOrders>(`sales/orders/?${new URLSearchParams({ ...query })}`)
 
+// --- Customers (read only) -----------------------------------------------------
+export type CustomerSort = 'NEWEST' | 'LAST_ORDER' | 'SPENT'
+// contract: StaffCustomerSearch
+export interface CustomerSearch { search: string; sort: CustomerSort; page: number }
+// contract: StaffCustomerRow
+export interface CustomerRow {
+  id: number
+  name: string
+  phone_last4: string
+  city: string
+  joined_at: string
+  orders: number
+  spent: string
+  last_order_at: string | null
+}
+// contract: StaffCustomerPage
+export interface CustomerPage { count: number; page: number; page_size: number; results: CustomerRow[] }
+// contract: StaffOrderAddress
+export interface CustomerAddress {
+  name: string
+  phone: string
+  line: string
+  city: string
+  pincode: string
+  state: string
+}
+// contract: StaffCustomer
+export interface Customer {
+  id: number
+  name: string
+  phone: string
+  joined_at: string
+  consents: { purpose: string; purpose_display: string; granted: boolean; answered_at: string }[]
+  totals: { orders: number; spent: string; cancelled_orders: number; refunded: string }
+  saved_addresses: (CustomerAddress & { id: number })[]
+  order_addresses: CustomerAddress[]
+  orders: {
+    id: number
+    code: string
+    created_at: string
+    amount: string
+    payment_method_display: string
+    is_paid: boolean
+    status: OrderStatus
+    status_display: string
+  }[]
+}
+// The search goes in the body: it can be a phone number, and addresses are logged.
+export const searchCustomers = (query: CustomerSearch) =>
+  request<CustomerPage>('customers/search/', { method: 'POST', body: JSON.stringify(query) })
+export const fetchCustomer = (id: number) => request<Customer>(`customers/${id}/`)
+
 export interface LotOrigin { id: number; batch: number; mill: string; farms: string }
 export interface ProductionStep { id: number; batch: number; label: string; detail: string; happened_on: string }
 export interface LotRecord {

@@ -1,4 +1,5 @@
-import { formatGivenBack, formatRupees, SET_TITLE } from '../sales'
+import { formatRupees } from '../format'
+import { formatGivenBack, SET_TITLE } from '../sales'
 import type { Sales, SalesGroup, SalesSet } from '../staffApi'
 import { SalesChart } from './SalesChart'
 

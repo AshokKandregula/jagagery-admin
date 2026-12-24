@@ -235,3 +235,34 @@ export const salesOrders = {
     { order: 1003, code: 'JAG-1003', customer_name: 'Test Customer 1003', happened_at: '2026-12-16T09:30:00Z', kind: 'SALE', status: 'DELIVERED', status_display: 'Delivered', amount: '580.00' },
   ],
 }
+
+// StaffCustomerPage
+export const customerPage = {
+  count: 2,
+  page: 1,
+  page_size: 20,
+  results: [
+    { id: 51, name: 'Test Customer 1003', phone_last4: '0001', city: 'Visakhapatnam', joined_at: '2026-12-01T06:30:00Z', orders: 3, spent: '1160.00', last_order_at: '2026-12-13T04:00:00Z' },
+    { id: 52, name: '', phone_last4: '0002', city: '', joined_at: '2026-12-10T06:30:00Z', orders: 0, spent: '0.00', last_order_at: null },
+  ],
+}
+
+const customerAddress = { name: 'Test Customer 1003', phone: '+919000000001', line: '1 Test Street, opposite the old mill gate', city: 'Visakhapatnam', pincode: '530001', state: 'Andhra Pradesh' }
+
+// StaffCustomer
+export const customer = {
+  id: 51,
+  name: 'Test Customer 1003',
+  phone: '+919000000001',
+  joined_at: '2026-12-01T06:30:00Z',
+  consents: [
+    { purpose: 'FULFILMENT', purpose_display: 'Order fulfilment', granted: true, answered_at: '2026-12-01T06:30:00Z' },
+    { purpose: 'MARKETING', purpose_display: 'Marketing messages', granted: false, answered_at: '2026-12-01T06:30:00Z' },
+  ],
+  totals: { orders: 1, spent: '580.00', cancelled_orders: 0, refunded: '0.00' },
+  saved_addresses: [],
+  order_addresses: [customerAddress],
+  orders: [
+    { id: 1003, code: 'JAG-1003', created_at: '2026-12-13T04:00:00Z', amount: '580.00', payment_method_display: 'Card', is_paid: true, status: 'DELIVERED', status_display: 'Delivered' },
+  ],
+}

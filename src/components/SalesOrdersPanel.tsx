@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { countLine, formatMoment, formatRupees, SET_TITLE } from '../sales'
+import { formatMoment, formatRupees } from '../format'
+import { countLine, SET_TITLE } from '../sales'
 import type { SalesOrders, SalesSet } from '../staffApi'
 
 interface SalesOrdersPanelProps {
