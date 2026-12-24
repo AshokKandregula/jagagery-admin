@@ -1,5 +1,6 @@
-import { barLabel, barWidths, formatRupees, groupOf, SET_TITLE } from '../sales'
+import { formatGivenBack, formatRupees, SET_TITLE } from '../sales'
 import type { Sales, SalesGroup, SalesSet } from '../staffApi'
+import { SalesChart } from './SalesChart'
 
 interface SalesReportProps {
   sales: Sales
@@ -24,7 +25,6 @@ function NumberButton({ label, value, onClick }: NumberButtonProps) {
 /** Every number of the period. A number with orders behind it is a button. */
 export function SalesReport({ sales, onOpen, onGroup }: SalesReportProps) {
   const { current, previous, refunds, outside_sales: outside, undated_cash: undated } = sales
-  const widths = barWidths(sales.chart.map((bar) => bar.amount))
   const line = (set: SalesSet, value: string) => (
     <NumberButton label={SET_TITLE[set]} value={value} onClick={() => onOpen(set)} />
   )
@@ -43,7 +43,7 @@ export function SalesReport({ sales, onOpen, onGroup }: SalesReportProps) {
         <article>
           <span>Average order</span>
           <strong>{formatRupees(current.average_order)}</strong>
-          <small>Before: {formatRupees(previous.average_order)}</small>
+          <small>Before: {formatRupees(previous.average_order)}. Refunds are not taken off.</small>
         </article>
         <article>
           {line('CUSTOMERS', String(current.customers))}
@@ -66,7 +66,7 @@ export function SalesReport({ sales, onOpen, onGroup }: SalesReportProps) {
               </li>
             ))}
             <li>
-              {line('REFUNDS', formatRupees(refunds.orders ? `-${refunds.amount}` : refunds.amount))}
+              {line('REFUNDS', formatGivenBack(refunds))}
               <small>{refunds.orders} {refunds.orders === 1 ? 'refund' : 'refunds'}</small>
             </li>
             <li className="sales-sum">
@@ -91,21 +91,22 @@ export function SalesReport({ sales, onOpen, onGroup }: SalesReportProps) {
               <ul className="sales-lines">
                 <li>{line('OUTSIDE_PAID', formatRupees(outside.paid.amount))}</li>
                 <li>
-                  {line('OUTSIDE_GIVEN_BACK', formatRupees(
-                    outside.given_back.orders ? `-${outside.given_back.amount}` : outside.given_back.amount,
-                  ))}
+                  {line('OUTSIDE_GIVEN_BACK', formatGivenBack(outside.given_back))}
                 </li>
               </ul>
-              <p className="muted">Online sales and this money together are what Razorpay took on these days.</p>
+              <p className="muted">
+                Online sales and this money together are what Razorpay took. A payment counts on the day it
+                {' '}reached this system, so around midnight Razorpay can show it a day earlier.
+              </p>
             </>
           )}
           {undated.orders > 0 && (
-            <p className="catalog-release-note sales-note">
+            <div className="catalog-release-note sales-note">
               {undated.orders} delivered cash {undated.orders === 1 ? 'order' : 'orders'} worth
-              {' '}{formatRupees(undated.amount)} {undated.orders === 1 ? 'has' : 'have'} no delivery date, because
-              {' '}dates were not kept then. This is not in any total.
-              {' '}<button className="sales-link" onClick={() => onOpen('CASH_UNDATED')}>Show</button>
-            </p>
+              {' '}{formatRupees(undated.amount)} {undated.orders === 1 ? 'has' : 'have'} no delivery date
+              {' '}and {undated.orders === 1 ? 'is' : 'are'} not in any total.
+              <button className="sales-link" onClick={() => onOpen('CASH_UNDATED')}>Show these orders</button>
+            </div>
           )}
         </section>
 
@@ -122,32 +123,7 @@ export function SalesReport({ sales, onOpen, onGroup }: SalesReportProps) {
         </section>
       </div>
 
-      <section className="admin-panel sales-chart" aria-label="Sales chart">
-        <div className="panel-head">
-          <h2>Sales over time</h2>
-          <label>One bar is
-            <select
-              value={sales.group}
-              onChange={(event) => onGroup(groupOf(event.target.value) ?? sales.group)}
-            >
-              <option value="day">a day</option>
-              <option value="week">a week</option>
-              <option value="month">a month</option>
-            </select>
-          </label>
-        </div>
-        <ul>
-          {sales.chart.map((bar, index) => (
-            <li key={bar.first_day}>
-              <button onClick={() => onOpen('TOTAL', bar)}>
-                <span>{barLabel(bar, sales.group)}</span>{' '}
-                <i aria-hidden="true"><b style={{ width: `${widths[index]}%` }} /></i>
-                <strong>{formatRupees(bar.amount)}</strong>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SalesChart sales={sales} onOpen={onOpen} onGroup={onGroup} />
     </>
   )
 }

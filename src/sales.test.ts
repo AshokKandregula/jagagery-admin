@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barLabel, barWidths, dayRange, formatRupees, salesQueryOf } from './sales'
+import { barLabel, barWidths, countLine, dayRange, formatGivenBack, formatMoment, formatRupees, salesQueryOf } from './sales'
 
 describe('sales', () => {
   it('writes amounts in lakhs without touching the paise', () => {
@@ -7,6 +7,22 @@ describe('sales', () => {
     expect(formatRupees('999.10')).toBe('₹999.10')
     expect(formatRupees('1234567.05')).toBe('₹12,34,567.05')
     expect(formatRupees('-100.10')).toBe('−₹100.10')
+  })
+
+  it('writes money given back below zero, and none as zero', () => {
+    expect(formatGivenBack({ orders: 1, amount: '100.00' })).toBe('−₹100.00')
+    expect(formatGivenBack({ orders: 0, amount: '0.00' })).toBe('₹0.00')
+  })
+
+  it('says what is counted behind a number', () => {
+    expect(countLine('UPI', 1, 1, '10.00')).toBe('1 order, ₹10.00')
+    expect(countLine('TOTAL', 3, 3, '10.00')).toBe('3 orders and refunds, ₹10.00')
+    expect(countLine('CUSTOMERS', 700, 500, '10.00'))
+      .toBe('700 orders from these customers, ₹10.00. The newest 500 are shown.')
+  })
+
+  it('tells the time in India', () => {
+    expect(formatMoment('2026-06-16T20:30:00Z')).toMatch(/17 Jun 2026, 2:00/)
   })
 
   it('makes the widest bar the best one, and none for zero or less', () => {

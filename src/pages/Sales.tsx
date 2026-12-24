@@ -1,9 +1,9 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SalesOrdersPanel } from '../components/SalesOrdersPanel'
 import { SalesPeriodForm } from '../components/SalesPeriodForm'
 import { SalesReport } from '../components/SalesReport'
-import { dayRange, isSalesSet, salesQueryOf, SET_TITLE } from '../sales'
+import { dayRange, isSalesSet, salesQueryOf } from '../sales'
 import { fetchSales, fetchSalesOrders, type SalesSummary } from '../staffApi'
 import { useResource } from '../useResource'
 
@@ -15,22 +15,33 @@ export function Sales({ onAuthLost }: { onAuthLost: () => void }) {
   const period = query?.period ?? 'custom'
   const { group, first_day, last_day } = query ?? {}
   const isComplete = query !== null
-  const loadSales = useCallback(async () => (
-    isComplete ? fetchSales({
+  const asked = [period, first_day, last_day].join()
+  const loadSales = useCallback(async () => {
+    if (!isComplete) return null
+    const report = await fetchSales({
       period, ...(first_day && last_day && { first_day, last_day }), ...(group && { group }),
-    }) : null
-  ), [isComplete, period, first_day, last_day, group])
+    })
+    return { asked, report }
+  }, [isComplete, asked, period, first_day, last_day, group])
   const sales = useResource(loadSales, onAuthLost)
+  // Never the numbers of another period. Other bars for the same one keep the page in place.
+  const report = sales.data?.asked === asked && !sales.error ? sales.data.report : null
 
   const show = params.get('show')
   const opened = isSalesSet(show) ? show : null
-  const from = params.get('from') ?? sales.data?.current.first_day
-  const to = params.get('to') ?? sales.data?.current.last_day
+  const from = params.get('from') ?? report?.current.first_day
+  const to = params.get('to') ?? report?.current.last_day
   const days = (summary: SalesSummary) => dayRange(summary.first_day, summary.last_day)
   const loadOrders = useCallback(async () => (
     opened && from && to ? fetchSalesOrders({ set: opened, first_day: from, last_day: to }) : null
   ), [opened, from, to])
   const orders = useResource(loadOrders, onAuthLost)
+
+  // Closing the orders returns to the number that opened them.
+  const opener = useRef<Element | null>(null)
+  useEffect(() => {
+    if (!opened && opener.current instanceof HTMLElement) opener.current.focus()
+  }, [opened])
 
   /** Change these parts of the address. Without `show`, the opened orders close. */
   function go(changes: Record<string, string>) {
@@ -46,12 +57,13 @@ export function Sales({ onAuthLost }: { onAuthLost: () => void }) {
         <div>
           <span className="admin-eyebrow">What the mill earned</span>
           <h1>Sales</h1>
-          <p>{sales.data
-            ? `${days(sales.data.current)}, compared with ${days(sales.data.previous)}`
+          <p>{report
+            ? `${days(report.current)}, compared with ${days(report.previous)}`
             : 'Online orders count when paid, cash when delivered.'}</p>
         </div>
       </div>
       <SalesPeriodForm
+        key={`${params.get('first')} ${params.get('last')}`}
         period={period}
         first={params.get('first') ?? ''}
         last={params.get('last') ?? ''}
@@ -60,18 +72,18 @@ export function Sales({ onAuthLost }: { onAuthLost: () => void }) {
       />
 
       {!isComplete && <p className="admin-empty">Choose both dates.</p>}
-      {isComplete && sales.loading && <p className="admin-state" role="status">Adding up the sales…</p>}
+      {isComplete && sales.loading && !report && <p className="admin-state" role="status">Adding up the sales…</p>}
       {!sales.loading && sales.error && (
         <div className="admin-state error" role="alert">
           <p>{sales.error}</p>
           <button className="admin-button secondary" onClick={() => void sales.reload()}>Try again</button>
         </div>
       )}
-      {isComplete && !sales.loading && !sales.error && sales.data && (
+      {report && (
         <>
           {opened && from && to && (
             <SalesOrdersPanel
-              title={SET_TITLE[opened]}
+              set={opened}
               days={opened === 'CASH_UNDATED' ? 'All dates' : dayRange(from, to)}
               orders={orders.data}
               loading={orders.loading}
@@ -81,10 +93,11 @@ export function Sales({ onAuthLost }: { onAuthLost: () => void }) {
             />
           )}
           <SalesReport
-            sales={sales.data}
-            onOpen={(set, days) => go({
-              show: set, ...(days && { from: days.first_day, to: days.last_day }),
-            })}
+            sales={report}
+            onOpen={(set, bar) => {
+              opener.current = document.activeElement
+              go({ show: set, ...(bar && { from: bar.first_day, to: bar.last_day }) })
+            }}
             onGroup={(next) => go({ group: next })}
           />
         </>

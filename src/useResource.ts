@@ -27,8 +27,8 @@ export function useResource<T>(loader: () => Promise<T>, onAuthLost: () => void)
       const loaded = await loader()
       if (mine === latest.current) setData(loaded)
     } catch (err) {
-      if (mine !== latest.current) return
       if (err instanceof AuthError) return onAuthLostRef.current()
+      if (mine !== latest.current) return
       setError(err instanceof Error ? err.message : 'Something went wrong.')
     } finally {
       if (mine === latest.current) setLoading(false)

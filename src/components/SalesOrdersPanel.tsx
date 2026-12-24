@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { formatRupees } from '../sales'
-import type { SalesOrders } from '../staffApi'
+import { countLine, formatMoment, formatRupees, SET_TITLE } from '../sales'
+import type { SalesOrders, SalesSet } from '../staffApi'
 
 interface SalesOrdersPanelProps {
-  title: string
+  set: SalesSet
   days: string
   orders: SalesOrders | null
   loading: boolean
@@ -13,15 +13,9 @@ interface SalesOrdersPanelProps {
   onClose: () => void
 }
 
-function countLine(orders: SalesOrders): string {
-  const count = `${orders.count} ${orders.count === 1 ? 'row' : 'rows'}, ${formatRupees(orders.amount)}`
-  const shown = orders.rows.length
-  if (shown === orders.count) return count
-  return `${count}. The newest ${shown} ${shown === 1 ? 'is' : 'are'} shown.`
-}
-
 /** The orders behind one number of the sales page. */
-export function SalesOrdersPanel({ title, days, orders, loading, error, onRetry, onClose }: SalesOrdersPanelProps) {
+export function SalesOrdersPanel({ set, days, orders, loading, error, onRetry, onClose }: SalesOrdersPanelProps) {
+  const title = SET_TITLE[set]
   const heading = useRef<HTMLHeadingElement>(null)
   // The panel opens away from the number that was pressed: take the reader there.
   useEffect(() => {
@@ -49,7 +43,7 @@ export function SalesOrdersPanel({ title, days, orders, loading, error, onRetry,
       )}
       {!loading && !error && orders && orders.count > 0 && (
         <>
-          <p>{countLine(orders)}</p>
+          <p>{countLine(set, orders.count, orders.rows.length, orders.amount)}</p>
           <div className="table-scroll">
             <table>
               <thead>
@@ -60,9 +54,7 @@ export function SalesOrdersPanel({ title, days, orders, loading, error, onRetry,
                   <tr key={`${row.kind}-${row.order}-${row.happened_at}`}>
                     <td><Link to={`/orders/${row.order}`}>{row.code}</Link></td>
                     <td>{row.customer_name}</td>
-                    <td>{new Date(row.happened_at).toLocaleString('en-IN', {
-                      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
-                    })}</td>
+                    <td>{formatMoment(row.happened_at)}</td>
                     <td>
                       <span className={`badge status-${row.status}`}>{row.status_display}</span>
                       {row.kind === 'REFUND' && ' Refund'}

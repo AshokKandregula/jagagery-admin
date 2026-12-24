@@ -115,13 +115,29 @@ describe('<Sales>', () => {
 
     const list = await screen.findByRole('region', { name: 'Orders behind: UPI' })
     expect(await within(list).findByRole('link', { name: 'VAJ-24127' })).toHaveAttribute('href', '/orders/9')
-    expect(within(list).getByText('1 row, ₹1,000.00')).toBeInTheDocument()
+    expect(within(list).getByText('1 order, ₹1,000.00')).toBeInTheDocument()
     expect(api.fetchSalesOrders).toHaveBeenCalledWith({
       set: 'UPI', first_day: '2026-06-15', last_day: '2026-06-16',
     })
 
     await user.click(within(list).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('region', { name: 'Orders behind: UPI' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'UPI ₹1,000.00' })).toHaveFocus()
+  })
+
+  it('keeps the page in place while the bars change, but never shows another period', async () => {
+    const user = userEvent.setup()
+    renderSales()
+    await screen.findByRole('button', { name: 'Orders 3' })
+    vi.mocked(api.fetchSales).mockReturnValue(new Promise(() => {}))
+
+    await user.selectOptions(screen.getByLabelText('One bar is'), 'week')
+    expect(screen.getByRole('button', { name: 'Orders 3' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'This month' }))
+    expect(screen.getByText('Adding up the sales…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Orders 3' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/15 Jun 2026/)).not.toBeInTheDocument()
   })
 
   it('opens the orders of one bar with the dates of that bar', async () => {
@@ -139,7 +155,7 @@ describe('<Sales>', () => {
     vi.mocked(api.fetchSalesOrders).mockResolvedValue({ ...upiOrders, count: 700 })
     renderSales('/sales?show=UPI')
 
-    expect(await screen.findByText('700 rows, ₹1,000.00. The newest 1 is shown.')).toBeInTheDocument()
+    expect(await screen.findByText('700 orders, ₹1,000.00. The newest 1 is shown.')).toBeInTheDocument()
   })
 
   it('says when no order is behind a number', async () => {

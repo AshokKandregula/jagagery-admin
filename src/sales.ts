@@ -1,4 +1,7 @@
-import type { PaymentType, SalesGroup, SalesPeriod, SalesQuery, SalesSet } from './staffApi'
+import type {
+  PaymentType, SalesAmount, SalesGroup, SalesPeriod, SalesQuery, SalesSet,
+} from './staffApi'
+import { STATUS_LABEL } from './transitions'
 
 // Words, dates and bar lengths of the sales page. The server adds up every amount.
 
@@ -30,11 +33,7 @@ export const SET_TITLE: Record<SalesSet, string> = {
   OUTSIDE_GIVEN_BACK: 'Given back',
   CUSTOMERS: 'Customers',
   NEW_CUSTOMERS: 'New customers',
-  PENDING: 'To pack',
-  PACKED: 'Packed',
-  SHIPPED: 'Shipped',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
+  ...STATUS_LABEL,
 }
 
 /** '1234567.05' as '₹12,34,567.05'. Only the text changes, never the amount. */
@@ -43,6 +42,27 @@ export function formatRupees(amount: string): string {
   const [rupees, paise = '00'] = amount.replace('-', '').split('.')
   const grouped = rupees.replace(/\B(?=(\d\d)*\d{3}$)/g, ',')
   return `${sign}₹${grouped}.${paise}`
+}
+
+/** Money that went back is written below zero, unless there is none. */
+export function formatGivenBack({ orders, amount }: SalesAmount): string {
+  return formatRupees(orders > 0 ? `-${amount}` : amount)
+}
+
+const ROW_NAMES: Partial<Record<SalesSet, [one: string, many: string]>> = {
+  TOTAL: ['order or refund', 'orders and refunds'],
+  REFUNDS: ['refund', 'refunds'],
+  OUTSIDE_PAID: ['payment', 'payments'],
+  OUTSIDE_GIVEN_BACK: ['refund', 'refunds'],
+  CUSTOMERS: ['order from these customers', 'orders from these customers'],
+  NEW_CUSTOMERS: ['order from these customers', 'orders from these customers'],
+}
+
+/** '7 orders, ₹1,000.00', and how many are shown when that is not all of them. */
+export function countLine(set: SalesSet, count: number, shown: number, amount: string): string {
+  const [one, many] = ROW_NAMES[set] ?? ['order', 'orders']
+  const line = `${count} ${count === 1 ? one : many}, ${formatRupees(amount)}`
+  return shown === count ? line : `${line}. The newest ${shown} ${shown === 1 ? 'is' : 'are'} shown.`
 }
 
 const toPaise = (amount: string): number => parseInt(amount.replace('.', ''), 10)
@@ -56,6 +76,13 @@ export function barWidths(amounts: string[]): number[] {
 
 function formatDay(day: string, parts: Intl.DateTimeFormatOptions): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { ...parts, timeZone: 'UTC' })
+}
+
+/** A moment in Indian time, whatever the computer is set to. */
+export function formatMoment(at: string): string {
+  return new Date(at).toLocaleString('en-IN', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+  })
 }
 
 export function barLabel(bar: { first_day: string; last_day: string }, group: SalesGroup): string {
