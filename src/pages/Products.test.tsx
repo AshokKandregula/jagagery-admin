@@ -321,4 +321,16 @@ describe('<Products>', () => {
       await waitFor(() => expect(onAuthLost).toHaveBeenCalledOnce())
     })
   })
+
+  it('links to the label facts and says when a published product is kept out of the shop', async () => {
+    vi.mocked(api.fetchProducts).mockResolvedValue([
+      { ...draft, is_published: true, is_in_shop: false },
+      { ...draft, id: 2, name: 'Palm Jaggery', is_published: true, is_in_shop: true },
+    ])
+    render(<MemoryRouter><Products onAuthLost={vi.fn()} /></MemoryRouter>)
+
+    expect(await screen.findAllByText('Not in the shop: see its label facts')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Label facts of Sugarcane Jaggery' }))
+      .toHaveAttribute('href', '/products/1/label')
+  })
 })

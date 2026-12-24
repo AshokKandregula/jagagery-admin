@@ -49,6 +49,7 @@ interface LabelFormProps {
 function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
   const [country, setCountry] = useState(saved.country_of_origin)
   const [certificate, setCertificate] = useState(saved.organic_certificate)
+  const [stored, setStored] = useState(saved.organic_certificate)
   const [problem, setProblem] = useState(saved.problem)
   const [error, setError] = useState('')
   const [isSaved, setIsSaved] = useState(false)
@@ -60,12 +61,13 @@ function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
     setError('')
     setIsSaved(false)
     try {
-      const stored = await saveProductLabel(productId, {
+      const answer = await saveProductLabel(productId, {
         country_of_origin: country, organic_certificate: certificate,
       })
-      setCountry(stored.country_of_origin)
-      setCertificate(stored.organic_certificate)
-      setProblem(stored.problem)
+      setCountry(answer.country_of_origin)
+      setCertificate(answer.organic_certificate)
+      setStored(answer.organic_certificate)
+      setProblem(answer.problem)
       setIsSaved(true)
     } catch (err) {
       if (err instanceof AuthError) return onAuthLost()
@@ -75,7 +77,8 @@ function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
     }
   }
 
-  const certificateField = (field: keyof OrganicCertificate, value: string) => {
+  const isRemoving = stored !== null && certificate === null
+  const setCertificateField = (field: keyof OrganicCertificate, value: string) => {
     setCertificate({ ...(certificate ?? NO_CERTIFICATE), [field]: value })
   }
 
@@ -91,7 +94,7 @@ function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
           <label className="check-label form-wide">
             <input
               type="checkbox" disabled={busy} checked={certificate !== null}
-              onChange={(event) => setCertificate(event.target.checked ? NO_CERTIFICATE : null)}
+              onChange={(event) => setCertificate(event.target.checked ? stored ?? NO_CERTIFICATE : null)}
             />
             This product has an organic certificate
           </label>
@@ -101,21 +104,21 @@ function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
                 Certificate number
                 <input
                   required maxLength={60} disabled={busy} value={certificate.number}
-                  onChange={(event) => certificateField('number', event.target.value)}
+                  onChange={(event) => setCertificateField('number', event.target.value)}
                 />
               </label>
               <label>
                 Certified by
                 <input
                   required maxLength={160} disabled={busy} value={certificate.certifier}
-                  onChange={(event) => certificateField('certifier', event.target.value)}
+                  onChange={(event) => setCertificateField('certifier', event.target.value)}
                 />
               </label>
               <label>
                 Last valid day
                 <input
                   required type="date" disabled={busy} value={certificate.valid_until_on}
-                  onChange={(event) => certificateField('valid_until_on', event.target.value)}
+                  onChange={(event) => setCertificateField('valid_until_on', event.target.value)}
                 />
               </label>
             </>
@@ -123,9 +126,10 @@ function LabelForm({ productId, saved, onAuthLost }: LabelFormProps) {
         </div>
       </section>
       <div className="form-actions">
+        {isRemoving && <span>Without it the shop may not call this product organic.</span>}
         {isSaved && <span role="status">Saved.</span>}
         <button className="admin-button" type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Save label facts'}
+          {busy ? 'Saving…' : isRemoving ? 'Save and remove the certificate' : 'Save label facts'}
         </button>
       </div>
     </form>

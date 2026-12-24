@@ -282,6 +282,8 @@ export interface StaffProduct {
   review_count?: number
   // GST percentage as a decimal string, e.g. "5.00".
   gst_rate?: string
+  // False when published but kept out of the shop. Optional: an older backend omits it.
+  is_in_shop?: boolean
 }
 
 export interface ProductVariantInput {
@@ -323,7 +325,7 @@ export interface ProductLabelInput {
   organic_certificate: OrganicCertificate | null
 }
 export interface ProductLabelFacts extends ProductLabelInput {
-  // Why the shop does not show the product because of its label; '' if it may.
+  // What is wrong with these facts, in words; '' if nothing.
   problem: string
 }
 export const fetchProductLabel = (id: number) => request<ProductLabelFacts>(`products/${id}/label/`)

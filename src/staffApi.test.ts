@@ -7,6 +7,8 @@ import {
   createLabReport,
   createProduct,
   fetchOrders,
+  fetchProduct,
+  fetchProductLabel,
   login,
   saveProductLabel,
   setProductGstRate,
@@ -261,5 +263,15 @@ describe('product label facts', () => {
     } as Response)
     await expect(saveProductLabel(7, { country_of_origin: '', organic_certificate: null }))
       .rejects.toThrow('Last valid day: Date has wrong format.')
+  })
+
+  it('reads the product and its label from their own paths', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      { ok: true, status: 200, json: async () => ({}) } as Response,
+    )
+    await fetchProduct(7)
+    await fetchProductLabel(7)
+    expect(fetchMock.mock.calls.map(([url]) => url))
+      .toEqual(['/api/staff/products/7/', '/api/staff/products/7/label/'])
   })
 })

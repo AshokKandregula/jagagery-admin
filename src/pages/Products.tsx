@@ -125,6 +125,9 @@ export function Products({ onAuthLost }: { onAuthLost: () => void }) {
                       <span className={`badge status-${p.is_published ? 'DELIVERED' : 'PENDING'}`}>
                         {p.is_published ? 'PUBLISHED' : 'DRAFT'}
                       </span>
+                      {p.is_published && p.is_in_shop === false && (
+                        <div className="error">Not in the shop: see its label facts</div>
+                      )}
                     </td>
                     <td>
                       <button className="action" disabled={rowBusy} onClick={() => void toggle(p)}>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -71,10 +71,36 @@ describe('<ProductLabel>', () => {
     open()
     await user.click(await screen.findByRole('checkbox', { name: 'This product has an organic certificate' }))
     expect(screen.queryByLabelText('Certificate number')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Save label facts' }))
+    await user.click(screen.getByRole('button', { name: 'Save and remove the certificate' }))
 
     expect(api.saveProductLabel).toHaveBeenCalledWith(7, { country_of_origin: 'India', organic_certificate: null })
     expect(await screen.findByRole('alert')).toHaveTextContent('The shop does not show it.')
+  })
+
+  it('brings the recorded certificate back when it is ticked again', async () => {
+    const user = userEvent.setup()
+    open()
+    const box = await screen.findByRole('checkbox', { name: 'This product has an organic certificate' })
+    await user.click(box)
+    await user.click(box)
+    expect(screen.getByLabelText('Certificate number')).toHaveValue('TEST-1')
+  })
+
+  it('sends a new certificate as it was typed', async () => {
+    vi.mocked(api.fetchProductLabel).mockResolvedValue({ ...label, organic_certificate: null })
+    vi.mocked(api.saveProductLabel).mockResolvedValue(label)
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('checkbox', { name: 'This product has an organic certificate' }))
+    await user.type(screen.getByLabelText('Certificate number'), 'TEST-2')
+    await user.type(screen.getByLabelText('Certified by'), 'Other Certifier')
+    await user.type(screen.getByLabelText('Last valid day'), '2028-01-31')
+    await user.click(screen.getByRole('button', { name: 'Save label facts' }))
+
+    expect(api.saveProductLabel).toHaveBeenCalledWith(7, {
+      country_of_origin: 'India',
+      organic_certificate: { number: 'TEST-2', certifier: 'Other Certifier', valid_until_on: '2028-01-31' },
+    })
   })
 
   it('keeps the form and shows the reason when saving is refused', async () => {
@@ -96,7 +122,13 @@ describe('<ProductLabel>', () => {
     expect(await screen.findByLabelText('Country of origin')).toHaveValue('India')
   })
 
-  it('returns to sign-in when the session ends while loading or saving', async () => {
+  it('returns to sign-in when the session ended before loading', async () => {
+    vi.mocked(api.fetchProductLabel).mockRejectedValue(new api.AuthError('gone'))
+    const lost = open()
+    await waitFor(() => expect(lost).toHaveBeenCalledTimes(1))
+  })
+
+  it('returns to sign-in when the session ends while saving', async () => {
     vi.mocked(api.saveProductLabel).mockRejectedValue(new api.AuthError('gone'))
     const user = userEvent.setup()
     const lost = open()
