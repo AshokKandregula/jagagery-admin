@@ -53,7 +53,61 @@ export interface Order {
   reserved_kg?: string
   // GST charged on the order, decided by the server. Absent on older API versions.
   tax?: string
+  // Who cancelled it, and what still has to go back. Absent on older API versions.
+  cancellation?: OrderCancellation | null
+  refund_state_display?: string
+  refund_due?: string
+  // Only on a single order, never in the list. Null when no payment was started.
+  payment?: OrderPayment | null
 }
+
+// contract: StaffRefund
+export interface OrderRefund {
+  id: number
+  amount: string
+  status: 'REQUESTED' | 'PENDING' | 'PROCESSED' | 'FAILED'
+  status_display: string
+  reason: string
+  request_key: string
+  requested_by_name: string
+  created_at: string
+}
+
+// contract: StaffPayment
+export interface OrderPayment {
+  provider: 'RAZORPAY' | 'COD'
+  provider_display: string
+  status_display: string
+  amount: string
+  handling_fee: string
+  paid_at: string | null
+  reference: string
+  attempts: {
+    reference: string
+    amount: string
+    status_display: string
+    method: string
+    error_code: string
+    created_at: string
+  }[]
+  refunds: OrderRefund[]
+  /** The most one refund can send back now. */
+  refundable_amount: string
+  /** True if that is not the payment that paid the order: refunding it keeps the order. */
+  is_extra_payment: boolean
+}
+
+export interface OrderCancellation {
+  cancelled_by: 'CUSTOMER' | 'MILL' | 'SHOP'
+  cancelled_by_display: string
+  staff_name: string
+  reason: string
+  reason_display: string
+  note: string
+  cancelled_at: string
+}
+
+export type MillCancelReason = 'CUSTOMER_ASKED' | 'OUT_OF_STOCK' | 'CANNOT_DELIVER' | 'OTHER'
 
 const TOKEN_KEY = 'jaggery_staff_token'
 
@@ -63,6 +117,9 @@ export const clearToken = (): void => localStorage.removeItem(TOKEN_KEY)
 
 /** Thrown when the server says we're not signed in / not allowed (401 or 403). */
 export class AuthError extends Error {}
+
+/** The server understood and refused (400): nothing was done, and sending it again will not help. */
+export class RefusedError extends Error {}
 
 function authHeaders(): Record<string, string> {
   const token = getToken()
@@ -93,6 +150,9 @@ const FIELD_LABELS: Record<string, string> = {
   variant: 'Variant',
   batch: 'Lot',
   quantity: 'Pack quantity',
+  reason: 'Reason',
+  amount: 'Amount',
+  note: 'Note',
 }
 
 function scalarMessage(value: unknown): string | undefined {
@@ -248,10 +308,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new AuthError(await detailOf(res, 'Your session has expired. Please sign in again.'))
   }
   if (!res.ok) {
-    throw new Error(await detailOf(res, `Request failed (${res.status}).`))
+    const message = await detailOf(res, `Request failed (${res.status}).`)
+    throw res.status === 400 ? new RefusedError(message) : new Error(message)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
+
+// --- Cancelling an order ----------------------------------------------------
+export const cancelOrder = (id: number, reason: MillCancelReason, note: string) =>
+  request<Order>(`orders/${id}/cancel/`, { method: 'POST', body: JSON.stringify({ reason, note }) })
+/** Send again what a cancelled order still owes its customer. Never sends more than that. */
+export const retryRefund = (id: number) =>
+  request<Order>(`orders/${id}/retry-refund/`, { method: 'POST' })
+
+/** Refund an online payment. The same key never refunds twice; without an amount all that is left goes back. */
+export const refundOrder = (id: number, refund: { request_key: string; amount?: string; reason?: string }) =>
+  request<OrderRefund>(`orders/${id}/refund/`, { method: 'POST', body: JSON.stringify(refund) })
 
 // --- Products (catalog management) -----------------------------------------
 export interface Variant {

@@ -36,6 +36,14 @@ export const SERVER_TRANSITIONS: Record<Status, Status[]> = {
   CANCELLED: [],
 }
 
+// The reasons staff may give (Reason enum of StaffOrderCancel) and their labels.
+export const MILL_REASONS: Record<string, string> = {
+  CUSTOMER_ASKED: 'The customer asked for it',
+  OUT_OF_STOCK: 'Not enough stock',
+  CANNOT_DELIVER: 'We cannot deliver there',
+  OTHER: 'Another reason',
+}
+
 // Money as the server sends it, worked out by hand (no client arithmetic, C-19):
 // 180.00 a pack, 5% GST inside the price, 40.00 shipping.
 const MONEY = {
@@ -64,7 +72,18 @@ function blockItem(id: number, quantity: Quantity) {
   }
 }
 
-// OrderRead
+// StaffCancellation
+export interface Cancellation {
+  cancelled_by: string
+  cancelled_by_display: string
+  staff_name: string
+  reason: string
+  reason_display: string
+  note: string
+  cancelled_at: string
+}
+
+// StaffOrder
 function order(id: number, status: Status, payment_method: string, quantity: Quantity) {
   const item = blockItem(id * 10, quantity)
   return {
@@ -88,7 +107,47 @@ function order(id: number, status: Status, payment_method: string, quantity: Qua
     reserved_kg: MONEY[quantity].reserved_kg,
     items: [item],
     created_at: `2026-12-1${id % 10}T09:30:00+05:30`,
+    cancellation: null as Cancellation | null,
+    refund_state: status === 'CANCELLED' ? 'NOTHING_TO_REFUND' : null as string | null,
+    refund_state_display: status === 'CANCELLED' ? 'Nothing to refund' : '',
+    refund_due: '0.00',
   }
+}
+
+// StaffPayment of an order: cash is not paid yet, everything else was paid online.
+export function paymentOf(order: OrderRead) {
+  const isCash = order.payment_method === 'COD'
+  const reference = isCash ? '' : `pay_test_${order.id}`
+  return {
+    provider: isCash ? 'COD' : 'RAZORPAY',
+    provider_display: isCash ? 'Cash on delivery' : 'Razorpay',
+    status: isCash ? 'PENDING' : 'PAID',
+    status_display: isCash ? 'Pending' : 'Paid',
+    amount: order.total,
+    handling_fee: '0.00',
+    paid_at: isCash ? null : '2026-12-11T09:32:00+05:30',
+    reference,
+    attempts: isCash ? [] : [{
+      reference, amount: order.total, status: 'CAPTURED', status_display: 'Captured',
+      method: 'upi', error_code: '', created_at: '2026-12-11T09:31:00+05:30',
+    }],
+    refunds: [] as Refund[],
+    refundable_amount: isCash ? '0.00' : order.total,
+    is_extra_payment: false,
+  }
+}
+
+// StaffRefund
+export interface Refund {
+  id: number
+  amount: string
+  status: string
+  status_display: string
+  reason: string
+  razorpay_refund_id: string | null
+  created_at: string
+  request_key: string
+  requested_by_name: string
 }
 export type OrderRead = ReturnType<typeof order>
 
