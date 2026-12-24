@@ -140,6 +140,55 @@ describe('<Sales>', () => {
     expect(screen.queryByText(/15 Jun 2026/)).not.toBeInTheDocument()
   })
 
+  it('opens the right orders for every number', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchSales).mockResolvedValue({
+      ...sales,
+      outside_sales: { paid: { orders: 1, amount: '500.00' }, given_back: { orders: 1, amount: '400.00' } },
+      undated_cash: { orders: 2, amount: '904.00' },
+    })
+    renderSales()
+    await screen.findByRole('button', { name: 'Orders 3' })
+
+    for (const [name, set] of [
+      ['Total sales ₹1,352.00', 'TOTAL'], ['Orders 3', 'ORDERS'], ['Customers 2', 'CUSTOMERS'],
+      ['1 new', 'NEW_CUSTOMERS'], ['Cash collected ₹452.00', 'CASH'], ['Card ₹0.00', 'CARD'],
+      ['Net banking ₹0.00', 'NETBANKING'], ['Other online ₹0.00', 'OTHER_ONLINE'],
+      ['Refunds −₹100.00', 'REFUNDS'], ['Cash still to collect ₹1,808.00', 'CASH_TO_COLLECT'],
+      ['Paid for orders cancelled later, or paid twice ₹500.00', 'OUTSIDE_PAID'],
+      ['Given back −₹400.00', 'OUTSIDE_GIVEN_BACK'], ['Show these orders', 'CASH_UNDATED'],
+      ['To pack 7', 'PENDING'],
+    ]) {
+      await user.click(screen.getByRole('button', { name }))
+      await waitFor(() => expect(api.fetchSalesOrders).toHaveBeenLastCalledWith(expect.objectContaining({ set })))
+    }
+  })
+
+  it('keeps the chosen dates when a number is opened and the bars change', async () => {
+    const user = userEvent.setup()
+    const dates = { period: 'custom', first_day: '2026-06-01', last_day: '2026-06-02' }
+    renderSales('/sales?period=custom&first=2026-06-01&last=2026-06-02')
+
+    await user.click(await screen.findByRole('button', { name: 'Orders 3' }))
+    await user.selectOptions(screen.getByLabelText('One bar is'), 'week')
+
+    await waitFor(() => expect(api.fetchSales).toHaveBeenLastCalledWith({ ...dates, group: 'week' }))
+    expect(screen.getByLabelText('From')).toHaveValue('2026-06-01')
+  })
+
+  it('shows each row with its own amount, and names a refund', async () => {
+    const [row] = upiOrders.rows
+    vi.mocked(api.fetchSalesOrders).mockResolvedValue({
+      count: 2,
+      amount: '900.00',
+      rows: [row, { ...row, order: 8, code: 'VAJ-24126', kind: 'REFUND', amount: '-100.00' }],
+    })
+    renderSales('/sales?show=TOTAL')
+
+    expect(await screen.findByRole('row', { name: /VAJ-24127.*₹1,000.00/ })).not.toHaveTextContent('Refund')
+    expect(screen.getByRole('row', { name: /VAJ-24126.*Refund.*−₹100.00/ })).toBeInTheDocument()
+  })
+
   it('opens the orders of one bar with the dates of that bar', async () => {
     const user = userEvent.setup()
     renderSales()

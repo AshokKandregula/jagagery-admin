@@ -242,7 +242,7 @@ export const customerPage = {
   page: 1,
   page_size: 20,
   results: [
-    { id: 51, name: 'Test Customer 1003', phone_last4: '0001', city: 'Visakhapatnam', joined_at: '2026-12-01T06:30:00Z', orders: 3, spent: '1160.00', last_order_at: '2026-12-13T04:00:00Z' },
+    { id: 51, name: 'Test Customer 1003', phone_last4: '0001', city: 'Visakhapatnam', joined_at: '2026-12-01T06:30:00Z', orders: 1, spent: '580.00', last_order_at: '2026-12-13T04:00:00Z' },
     { id: 52, name: '', phone_last4: '0002', city: '', joined_at: '2026-12-10T06:30:00Z', orders: 0, spent: '0.00', last_order_at: null },
   ],
 }
@@ -263,6 +263,6 @@ export const customer = {
   saved_addresses: [],
   order_addresses: [customerAddress],
   orders: [
-    { id: 1003, code: 'JAG-1003', created_at: '2026-12-13T04:00:00Z', amount: '580.00', payment_method_display: 'Card', is_paid: true, status: 'DELIVERED', status_display: 'Delivered' },
+    { id: 1003, code: 'JAG-1003', created_at: '2026-12-13T04:00:00Z', amount: '580.00', payment_method_display: 'Card', payment_display: 'Paid', status: 'DELIVERED', status_display: 'Delivered' },
   ],
 }

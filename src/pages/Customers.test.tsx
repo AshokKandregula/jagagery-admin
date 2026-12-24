@@ -68,9 +68,12 @@ describe('<Customers>', () => {
 
   it('sorts, and starts again at the first page', async () => {
     const user = userEvent.setup()
+    vi.mocked(api.searchCustomers).mockResolvedValue(pageOf([asha], 45))
     renderCustomers()
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(api.searchCustomers).toHaveBeenLastCalledWith({ search: '', sort: 'NEWEST', page: 2 }))
 
-    await user.selectOptions(await screen.findByLabelText('Sort by'), 'Amount spent')
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'Amount spent')
 
     await waitFor(() => expect(api.searchCustomers).toHaveBeenLastCalledWith({ search: '', sort: 'SPENT', page: 1 }))
   })
@@ -88,6 +91,23 @@ describe('<Customers>', () => {
 
     expect(await screen.findByText('21 to 21 of 21')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('says it is loading, and keeps the list in place while the next page loads', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.searchCustomers).mockReturnValueOnce(new Promise(() => {}))
+    renderCustomers()
+    expect(screen.getByRole('status')).toHaveTextContent('Looking up customers…')
+
+    vi.mocked(api.searchCustomers).mockResolvedValueOnce(pageOf([asha], 45))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    const next = await screen.findByRole('button', { name: 'Next' })
+    vi.mocked(api.searchCustomers).mockReturnValueOnce(new Promise(() => {}))
+    await user.click(next)
+
+    expect(next).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Looking up customers…')
+    expect(screen.getByRole('link', { name: 'Asha Rao' })).toBeInTheDocument()
   })
 
   it('tells an empty shop from a search without a match', async () => {

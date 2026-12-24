@@ -7,6 +7,7 @@ import {
 export interface RecordedRequest {
   method: string
   path: string
+  query: string
   body: unknown
   authorization: string | undefined
 }
@@ -88,6 +89,7 @@ export class FakeBackend {
     const recorded: RecordedRequest = {
       method: request.method(),
       path: pathname,
+      query: url.search,
       body: parseBody(request),
       authorization: request.headers()['authorization'],
     }

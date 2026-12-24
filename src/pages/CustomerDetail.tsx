@@ -5,7 +5,6 @@ import { formatDate, formatRupees } from '../format'
 import { fetchCustomer } from '../staffApi'
 import { useResource } from '../useResource'
 
-// Everything about one customer, to read only.
 export function CustomerDetail({ onAuthLost }: { onAuthLost: () => void }) {
   const { id } = useParams()
   const load = useCallback(() => fetchCustomer(Number(id)), [id])
@@ -14,10 +13,13 @@ export function CustomerDetail({ onAuthLost }: { onAuthLost: () => void }) {
   if (loading) return <p className="admin-state" role="status">Opening the customer…</p>
   if (error || !customer) {
     return (
-      <div className="admin-state error" role="alert">
-        <p>{error || 'Customer not found.'}</p>
-        <button className="admin-button secondary" onClick={() => void reload()}>Try again</button>
-      </div>
+      <>
+        <Link to="/customers" className="back-link">← Customers</Link>
+        <div className="admin-state error" role="alert">
+          <p>This customer could not be opened. {error}</p>
+          <button className="admin-button secondary" onClick={() => void reload()}>Try again</button>
+        </div>
+      </>
     )
   }
   const { totals } = customer
@@ -60,26 +62,28 @@ export function CustomerDetail({ onAuthLost }: { onAuthLost: () => void }) {
       <section className="admin-panel" aria-label="Orders">
         <h2>Orders</h2>
         {customer.orders.length === 0 ? <p className="muted">No orders yet.</p> : (
-          <table className="stack-table">
-            <thead>
-              <tr><th>Order</th><th>Date</th><th>Total</th><th>Payment</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-              {customer.orders.map((order) => (
-                <tr key={order.id}>
-                  <td><Link to={`/orders/${order.id}`}>{order.code}</Link></td>
-                  <td data-label="Date">{formatDate(order.created_at)}</td>
-                  <td data-label="Total">{formatRupees(order.amount)}</td>
-                  <td data-label="Payment">
-                    {order.payment_method_display}, {order.is_paid ? 'paid' : 'not paid yet'}
-                  </td>
-                  <td data-label="Status">
-                    <span className={`badge status-${order.status}`}>{order.status_display}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="stack-table">
+              <thead>
+                <tr><th>Order</th><th>Date</th><th>Total</th><th>Payment</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {customer.orders.map((order) => (
+                  <tr key={order.id}>
+                    <td><Link to={`/orders/${order.id}`}>{order.code}</Link></td>
+                    <td data-label="Date">{formatDate(order.created_at)}</td>
+                    <td data-label="Total">{formatRupees(order.amount)}</td>
+                    <td data-label="Payment">
+                      {order.payment_method_display}: {order.payment_display}
+                    </td>
+                    <td data-label="Status">
+                      <span className={`badge status-${order.status}`}>{order.status_display}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

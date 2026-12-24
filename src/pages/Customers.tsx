@@ -52,7 +52,7 @@ export function Customers({ onAuthLost }: { onAuthLost: () => void }) {
         </label>
       </form>
 
-      {loading && <p className="admin-state" role="status">Looking up customers…</p>}
+      {loading && !data && <p className="admin-state" role="status">Looking up customers…</p>}
       {!loading && error && (
         <div className="admin-state error" role="alert">
           <p>{error}</p>
@@ -64,31 +64,33 @@ export function Customers({ onAuthLost }: { onAuthLost: () => void }) {
           {query.search ? 'No customer matches this search.' : 'No customers yet.'}
         </p>
       )}
-      {!loading && !error && data && data.count > 0 && (
-        <section className="admin-panel" aria-label="Customer list">
-          <table className="stack-table">
-            <thead>
-              <tr>
-                <th>Customer</th><th>Phone</th><th>City</th><th>Joined</th>
-                <th>Orders</th><th>Spent</th><th>Last order</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((customer) => (
-                <tr key={customer.id}>
-                  <td><Link to={`/customers/${customer.id}`}>{customer.name || 'No name yet'}</Link></td>
-                  <td data-label="Phone">ends in {customer.phone_last4}</td>
-                  <td data-label="City">{customer.city || '—'}</td>
-                  <td data-label="Joined">{formatDate(customer.joined_at)}</td>
-                  <td data-label="Orders">{customer.orders}</td>
-                  <td data-label="Spent">{formatRupees(customer.spent)}</td>
-                  <td data-label="Last order">
-                    {customer.last_order_at ? formatDate(customer.last_order_at) : 'None yet'}
-                  </td>
+      {!error && data && data.count > 0 && (
+        <section className="admin-panel" aria-label="Customer list" aria-busy={loading}>
+          <div className="table-scroll">
+            <table className="stack-table">
+              <thead>
+                <tr>
+                  <th>Customer</th><th>Phone</th><th>City</th><th>Joined</th>
+                  <th>Orders</th><th>Spent</th><th>Last order</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.results.map((customer) => (
+                  <tr key={customer.id}>
+                    <td><Link to={`/customers/${customer.id}`}>{customer.name || 'No name yet'}</Link></td>
+                    <td data-label="Phone">ends in {customer.phone_last4}</td>
+                    <td data-label="City">{customer.city || '—'}</td>
+                    <td data-label="Joined">{formatDate(customer.joined_at)}</td>
+                    <td data-label="Orders">{customer.orders}</td>
+                    <td data-label="Spent">{formatRupees(customer.spent)}</td>
+                    <td data-label="Last order">
+                      {customer.last_order_at ? formatDate(customer.last_order_at) : 'None yet'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="page-line">
             <button
               className="admin-button secondary"
@@ -97,7 +99,9 @@ export function Customers({ onAuthLost }: { onAuthLost: () => void }) {
             >
               Previous
             </button>
-            <span role="status">{before + 1} to {before + data.results.length} of {data.count}</span>
+            <span role="status">
+              {loading ? 'Looking up customers…' : `${before + 1} to ${before + data.results.length} of ${data.count}`}
+            </span>
             <button
               className="admin-button secondary"
               disabled={before + data.results.length >= data.count}

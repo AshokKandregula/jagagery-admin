@@ -25,7 +25,7 @@ const asha: api.Customer = {
   order_addresses: [address],
   orders: [{
     id: 9, code: 'VAJ-24127', created_at: '2026-06-17T06:30:00Z', amount: '452.00',
-    payment_method_display: 'Cash on delivery', is_paid: false, status: 'PENDING', status_display: 'To pack',
+    payment_method_display: 'Cash on delivery', payment_display: 'To collect', status: 'PENDING', status_display: 'To pack',
   }],
 }
 
@@ -54,14 +54,23 @@ describe('<CustomerDetail>', () => {
     expect(within(profile).getByRole('link', { name: '+919000000001' })).toHaveAttribute('href', 'tel:+919000000001')
     expect(within(profile).getByText('Yes, on 1 Jun 2026')).toBeInTheDocument()
     expect(within(profile).getByText('No, on 2 Jun 2026')).toBeInTheDocument()
-    expect(screen.getByText('₹1,452.00')).toBeInTheDocument()
-    expect(screen.getByText('₹50.00')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Totals' })).getAllByRole('article').map((tile) => tile.textContent))
+      .toEqual(['Orders2', 'Spent₹1,452.00Paid, minus refunds', 'Cancelled orders1', 'Refunds₹50.00'])
     expect(within(screen.getByRole('region', { name: 'Saved addresses' })).getByText(/Home, 2 Test Street/))
       .toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Addresses on orders' })).getByText(/1 Test Street/))
       .toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'VAJ-24127' })).toHaveAttribute('href', '/orders/9')
-    expect(screen.getByText('Cash on delivery, not paid yet')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '₹452.00' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'To pack' })).toBeInTheDocument()
+    expect(screen.getByText('Cash on delivery: To collect')).toBeInTheDocument()
+  })
+
+  it('says it is loading', () => {
+    vi.mocked(api.fetchCustomer).mockReturnValue(new Promise(() => {}))
+    renderCustomer()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Opening the customer…')
   })
 
   it('says what is not there yet', async () => {
@@ -82,6 +91,7 @@ describe('<CustomerDetail>', () => {
     renderCustomer()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Request failed (500).')
+    expect(screen.getByRole('link', { name: '← Customers' })).toHaveAttribute('href', '/customers')
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('heading', { name: 'Asha Rao' })).toBeInTheDocument()

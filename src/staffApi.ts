@@ -551,7 +551,7 @@ export interface Customer {
     created_at: string
     amount: string
     payment_method_display: string
-    is_paid: boolean
+    payment_display: string
     status: OrderStatus
     status_display: string
   }[]
