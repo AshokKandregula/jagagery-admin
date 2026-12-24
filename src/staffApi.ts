@@ -445,6 +445,70 @@ export interface Dashboard {
 }
 export const fetchDashboard = () => request<Dashboard>('dashboard/')
 
+// --- Sales -------------------------------------------------------------------
+export type SalesPeriod = 'today' | 'week' | 'month' | 'custom'
+export type SalesGroup = 'day' | 'week' | 'month'
+export type PaymentType = 'CASH' | 'UPI' | 'CARD' | 'NETBANKING' | 'OTHER_ONLINE'
+/** A number of the sales page whose orders can be opened. */
+export type SalesSet =
+  | 'TOTAL' | 'ORDERS' | PaymentType | 'REFUNDS' | 'CASH_TO_COLLECT' | 'CASH_UNDATED'
+  | 'OUTSIDE_PAID' | 'OUTSIDE_GIVEN_BACK' | 'CUSTOMERS' | 'NEW_CUSTOMERS' | OrderStatus
+
+export interface SalesQuery {
+  period: SalesPeriod
+  first_day?: string
+  last_day?: string
+  group?: SalesGroup
+}
+// contract: StaffSalesAmount
+export interface SalesAmount { orders: number; amount: string }
+// contract: StaffSalesSummary
+export interface SalesSummary {
+  first_day: string
+  last_day: string
+  total_sales: string
+  orders: number
+  average_order: string
+  gst: string
+  customers: number
+  new_customers: number
+}
+// contract: StaffSalesBar
+export interface SalesBar extends SalesAmount { first_day: string; last_day: string }
+// contract: StaffSales
+export interface Sales {
+  group: SalesGroup
+  current: SalesSummary
+  previous: SalesSummary
+  payment_types: (SalesAmount & { type: PaymentType })[]
+  refunds: SalesAmount
+  cash_to_collect: SalesAmount
+  outside_sales: { paid: SalesAmount; given_back: SalesAmount }
+  undated_cash: SalesAmount
+  chart: SalesBar[]
+  statuses: { status: OrderStatus; status_display: string; orders: number }[]
+}
+export interface SalesOrdersQuery { set: SalesSet; first_day: string; last_day: string }
+// contract: StaffSalesOrders
+export interface SalesOrders {
+  count: number
+  amount: string
+  rows: {
+    order: number
+    code: string
+    customer_name: string
+    happened_at: string
+    kind: string
+    status: OrderStatus
+    status_display: string
+    amount: string
+  }[]
+}
+export const fetchSales = (query: SalesQuery) =>
+  request<Sales>(`sales/?${new URLSearchParams({ ...query })}`)
+export const fetchSalesOrders = (query: SalesOrdersQuery) =>
+  request<SalesOrders>(`sales/orders/?${new URLSearchParams({ ...query })}`)
+
 export interface LotOrigin { id: number; batch: number; mill: string; farms: string }
 export interface ProductionStep { id: number; batch: number; label: string; detail: string; happened_on: string }
 export interface LotRecord {

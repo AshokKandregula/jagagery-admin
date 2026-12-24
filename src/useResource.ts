@@ -15,17 +15,23 @@ export function useResource<T>(loader: () => Promise<T>, onAuthLost: () => void)
 
   const onAuthLostRef = useRef(onAuthLost)
   onAuthLostRef.current = onAuthLost
+  // Counts the loads, so a slow answer to an earlier question never replaces a newer one.
+  const latest = useRef(0)
 
   const reload = useCallback(async () => {
+    latest.current += 1
+    const mine = latest.current
     setLoading(true)
     setError('')
     try {
-      setData(await loader())
+      const loaded = await loader()
+      if (mine === latest.current) setData(loaded)
     } catch (err) {
+      if (mine !== latest.current) return
       if (err instanceof AuthError) return onAuthLostRef.current()
       setError(err instanceof Error ? err.message : 'Something went wrong.')
     } finally {
-      setLoading(false)
+      if (mine === latest.current) setLoading(false)
     }
   }, [loader])
 

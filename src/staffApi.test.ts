@@ -7,6 +7,8 @@ import {
   createLabReport,
   createProduct,
   fetchOrders,
+  fetchSales,
+  fetchSalesOrders,
   login,
   setProductGstRate,
   setToken,
@@ -234,5 +236,25 @@ describe('staffApi', () => {
     expect(init?.method).toBe('PATCH')
     expect(JSON.parse(init?.body as string)).toEqual({ gst_rate: '12' })
     expect((init?.headers as Record<string, string>).Authorization).toBe('Token tok-123')
+  })
+
+  it('asks for the sales of a period and for the orders behind a number', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {}))
+
+    await fetchSales({ period: 'week', group: 'day' })
+    await fetchSalesOrders({ set: 'UPI', first_day: '2026-06-15', last_day: '2026-06-16' })
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/staff/sales/?period=week&group=day',
+      '/api/staff/sales/orders/?set=UPI&first_day=2026-06-15&last_day=2026-06-16',
+    ])
+  })
+
+  it('says why the server refused a period', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(400, { last_day: ['Choose at most 366 days.'] }),
+    )
+
+    await expect(fetchSales({ period: 'custom' })).rejects.toThrow('Last day: Choose at most 366 days.')
   })
 })

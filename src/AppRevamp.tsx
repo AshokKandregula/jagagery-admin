@@ -12,6 +12,7 @@ import { Orders } from './pages/Orders'
 import { OverviewRevamp } from './pages/OverviewRevamp'
 import { Products } from './pages/Products'
 import { ProductCreate } from './pages/ProductCreate'
+import { Sales } from './pages/Sales'
 import { Wholesale } from './pages/Wholesale'
 import { clearToken, getToken, type StaffUser } from './staffApi'
 
@@ -19,5 +20,5 @@ export function AppRevamp() {
   const [authed, setAuthed] = useState(() => !!getToken()), [user, setUser] = useState<StaffUser | null>(null)
   const signOut = () => { clearToken(); setUser(null); setAuthed(false) }
   if (!authed) return <Login onAuthed={(value) => { setUser(value); setAuthed(true) }} />
-  return <BrowserRouter><Routes><Route element={<LayoutRevamp user={user} onSignOut={signOut} />}><Route index element={<OverviewRevamp onAuthLost={signOut} />} /><Route path="orders" element={<Orders onAuthLost={signOut} />} /><Route path="orders/:id" element={<OrderDetail onAuthLost={signOut} />} /><Route path="batches" element={<Batches onAuthLost={signOut} />} /><Route path="batches/:id" element={<LotRecord onAuthLost={signOut} />} /><Route path="products" element={<Products onAuthLost={signOut} />} /><Route path="products/new" element={<ProductCreate onAuthLost={signOut} />} /><Route path="inventory" element={<Inventory onAuthLost={signOut} />} /><Route path="wholesale" element={<Wholesale onAuthLost={signOut} />} /><Route path="discounts" element={<Discounts onAuthLost={signOut} />} /><Route path="compliance" element={<Compliance onAuthLost={signOut} />} /><Route path="*" element={<Navigate to="/" replace />} /></Route></Routes></BrowserRouter>
+  return <BrowserRouter><Routes><Route element={<LayoutRevamp user={user} onSignOut={signOut} />}><Route index element={<OverviewRevamp onAuthLost={signOut} />} /><Route path="sales" element={<Sales onAuthLost={signOut} />} /><Route path="orders" element={<Orders onAuthLost={signOut} />} /><Route path="orders/:id" element={<OrderDetail onAuthLost={signOut} />} /><Route path="batches" element={<Batches onAuthLost={signOut} />} /><Route path="batches/:id" element={<LotRecord onAuthLost={signOut} />} /><Route path="products" element={<Products onAuthLost={signOut} />} /><Route path="products/new" element={<ProductCreate onAuthLost={signOut} />} /><Route path="inventory" element={<Inventory onAuthLost={signOut} />} /><Route path="wholesale" element={<Wholesale onAuthLost={signOut} />} /><Route path="discounts" element={<Discounts onAuthLost={signOut} />} /><Route path="compliance" element={<Compliance onAuthLost={signOut} />} /><Route path="*" element={<Navigate to="/" replace />} /></Route></Routes></BrowserRouter>
 }
