@@ -90,7 +90,36 @@ describe('cancelling an order in the console', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Reason'), 'Not enough stock')
     await userEvent.click(confirmButton())
     expect(await screen.findByRole('alert')).toHaveTextContent('This order is shipped')
-    expect(confirmButton()).toBeEnabled()
+    await waitFor(() => expect(confirmButton()).toBeEnabled())
+  })
+
+  it('shows an order that was shipped meanwhile as it is, with the reason', async () => {
+    vi.mocked(api.cancelOrder).mockRejectedValue(new Error('This order is shipped, so it can no longer be cancelled.'))
+    open('/orders/7?cancel')
+    await userEvent.selectOptions(await screen.findByLabelText('Reason'), 'Not enough stock')
+    vi.mocked(api.fetchOrder).mockResolvedValue({ ...order, status: 'SHIPPED', status_display: 'Shipped' })
+    await userEvent.click(confirmButton())
+    expect(await screen.findByText('Shipped')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('This order is shipped')
+    expect(screen.queryByRole('region', { name: 'Cancel this order' })).not.toBeInTheDocument()
+  })
+
+  it('shows no failure when only the answer was lost and the order is cancelled', async () => {
+    vi.mocked(api.cancelOrder).mockRejectedValue(new TypeError('Failed to fetch'))
+    open('/orders/7?cancel')
+    await userEvent.selectOptions(await screen.findByLabelText('Reason'), 'Not enough stock')
+    vi.mocked(api.fetchOrder).mockResolvedValue(cancelled)
+    await userEvent.click(confirmButton())
+    expect(await screen.findByRole('region', { name: 'Cancelled' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('sends one cancel for a double press', async () => {
+    vi.mocked(api.cancelOrder).mockReturnValue(new Promise(() => {}))
+    open('/orders/7?cancel')
+    await userEvent.selectOptions(await screen.findByLabelText('Reason'), 'Not enough stock')
+    await userEvent.dblClick(confirmButton())
+    expect(api.cancelOrder).toHaveBeenCalledTimes(1)
   })
 
   it.each(['SHIPPED', 'DELIVERED'] as const)('offers no cancel for a %s order', async (status) => {

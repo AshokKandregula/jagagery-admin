@@ -12,28 +12,28 @@ interface CancelOrderProps {
   orderId: number
   startsOpen: boolean
   onCancelled: (order: Order) => void
+  /** Show why it failed and read the order again: it may be shipped, or cancelled after all. */
+  onFailed: (message: string) => Promise<void>
   onAuthLost: () => void
 }
 
 /** Cancel an order until it is shipped: a reason first, then the button that does it. */
-export function CancelOrder({ orderId, startsOpen, onCancelled, onAuthLost }: CancelOrderProps) {
+export function CancelOrder({ orderId, startsOpen, onCancelled, onFailed, onAuthLost }: CancelOrderProps) {
   const [isOpen, setIsOpen] = useState(startsOpen)
   const [reason, setReason] = useState<MillCancelReason | ''>('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const needsNote = reason === 'OTHER'
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!reason) return
     setBusy(true)
-    setError('')
     try {
       onCancelled(await cancelOrder(orderId, reason, note.trim()))
     } catch (err) {
       if (err instanceof AuthError) return onAuthLost()
-      setError(err instanceof Error ? err.message : 'Could not cancel the order.')
+      await onFailed(err instanceof Error ? err.message : 'Could not cancel the order.')
       setBusy(false)
     }
   }
@@ -58,7 +58,6 @@ export function CancelOrder({ orderId, startsOpen, onCancelled, onAuthLost }: Ca
             <input value={note} maxLength={200} required={needsNote} onChange={(e) => setNote(e.target.value)} />
           </label>
           <small className="muted">Only staff see the reason and the note.</small>
-          {error && <div className="error" role="alert">{error}</div>}
           <div className="actions">
             <button className="admin-button danger" type="submit" disabled={busy || !reason || (needsNote && !note.trim())}>
               {busy ? 'Cancelling…' : 'Yes, cancel the order'}

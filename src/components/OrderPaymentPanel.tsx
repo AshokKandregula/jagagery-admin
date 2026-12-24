@@ -1,42 +1,41 @@
 import { useState } from 'react'
 import { formatMoment, isAboveZero } from '../orderFacts'
-import { AuthError, fetchOrder, refundOrder, type Order, type OrderRefund } from '../staffApi'
+import { AuthError, refundOrder, type Order, type OrderRefund } from '../staffApi'
 import { nextStatuses } from '../transitions'
 import { RefundForm } from './RefundForm'
 
 interface OrderPaymentPanelProps {
   order: Order
-  onChanged: (order: Order) => void
+  /** Read the order again and show `message`, if there is one, above it. */
+  readAgain: (message?: string) => Promise<Order | null>
   onAuthLost: () => void
 }
 
 /** How the order is paid, every attempt and refund, and the way to send money back. */
-export function OrderPaymentPanel({ order, onChanged, onAuthLost }: OrderPaymentPanelProps) {
+export function OrderPaymentPanel({ order, readAgain, onAuthLost }: OrderPaymentPanelProps) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const { payment } = order
   if (payment === undefined) return null   // an older API does not send it
 
-  /** Read the order again, so that the page shows what the server now says. */
-  async function readAgain() {
-    try {
-      onChanged(await fetchOrder(order.id))
-    } catch (err) {
-      if (err instanceof AuthError) return onAuthLost()
-      setError('The order could not be read again. Reload this page before you do anything else.')
-    }
+  /** Whether the order is still as this page shows it: a colleague may have refunded it meanwhile. */
+  async function isUnchanged(): Promise<boolean> {
+    const fresh = await readAgain()
+    if (!fresh) return false
+    const isSame = JSON.stringify([fresh.status, fresh.payment]) === JSON.stringify([order.status, order.payment])
+    if (!isSame) await readAgain('This order changed a moment ago. Look at its payment and refunds before you go on.')
+    return isSame
   }
 
   async function sendAgain(refund: OrderRefund) {
     setBusy(true)
-    setError('')
+    let message = ''
     try {
       await refundOrder(order.id, { request_key: refund.request_key })
     } catch (err) {
       if (err instanceof AuthError) return onAuthLost()
-      setError(err instanceof Error ? err.message : 'Could not send the refund again.')
+      message = err instanceof Error ? err.message : 'Could not send the refund again.'
     }
-    await readAgain()
+    await readAgain(message)
     setBusy(false)
   }
 
@@ -107,7 +106,6 @@ export function OrderPaymentPanel({ order, onChanged, onAuthLost }: OrderPayment
           </div>
         </>
       )}
-      {error && <div className="error" role="alert">{error}</div>}
       {isCash && payment.attempts.length === 0 && (
         <p className="muted">Paid in cash on delivery: nothing can be refunded here.</p>
       )}
@@ -115,7 +113,7 @@ export function OrderPaymentPanel({ order, onChanged, onAuthLost }: OrderPayment
         <RefundForm
           orderId={order.id} payment={payment}
           cancelsOrder={!payment.is_extra_payment && nextStatuses(order.status).includes('CANCELLED')}
-          onSettled={readAgain} onAuthLost={onAuthLost}
+          isUnchanged={isUnchanged} onSettled={readAgain} onAuthLost={onAuthLost}
         />
       )}
     </section>

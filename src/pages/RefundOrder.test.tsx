@@ -66,7 +66,7 @@ describe('the payment of an order in the console', () => {
     open()
     await askFor()
     await press('Go on')
-    expect(screen.getByText('Send ₹427.00 back to the customer?')).toBeInTheDocument()
+    expect(await screen.findByText('Send ₹427.00 back to the customer?')).toBeInTheDocument()
     expect(screen.getByText('The order is then cancelled and its packs go back to stock.')).toBeInTheDocument()
     expect(api.refundOrder).not.toHaveBeenCalled()
     vi.mocked(api.refundOrder).mockResolvedValue(refund)
@@ -83,16 +83,85 @@ describe('the payment of an order in the console', () => {
     open()
     await askFor('99.5')
     await press('Go on')
+    await screen.findByText(/back to the customer\?/)
     expect(screen.queryByText(/then cancelled/)).not.toBeInTheDocument()
     await press('Yes, send ₹99.50')
     await waitFor(() => expect(sent()[0]).toMatchObject({ amount: '99.50' }))
   })
 
-  it.each([['427.01', true], ['0', false], ['ten', false]])('refuses %s as an amount', async (amount, isTooMuch) => {
+  it.each([
+    ['427.01', 'At most ₹427.00 can go back.'], ['1,000', 'Write an amount such as 100 or 99.50.'], ['0', ''],
+  ])('refuses %s as an amount and says why', async (amount, why) => {
     open()
     await askFor(amount)
     expect(screen.getByRole('button', { name: 'Go on' })).toBeDisabled()
-    expect(screen.queryByText('At most ₹427.00 can go back.') !== null).toBe(isTooMuch)
+    expect(screen.queryByRole('alert')?.textContent ?? '').toBe(why)
+  })
+
+  it('stops when a colleague refunded the order while this page was open', async () => {
+    open()
+    await askFor('100')
+    vi.mocked(api.fetchOrder).mockResolvedValue({
+      ...order, payment: { ...payment, refunds: [refund], refundable_amount: '327.00' },
+    })
+    await press('Go on')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This order changed a moment ago.')
+    expect(screen.queryByRole('button', { name: /Yes, send/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Test Staff' })).toBeInTheDocument()
+    await press('Go on')
+    await press('Yes, send ₹100.00')
+    await waitFor(() => expect(sent()).toHaveLength(1))
+  })
+
+  it('keeps a refusal on the page when nothing is left to refund', async () => {
+    vi.mocked(api.refundOrder).mockRejectedValue(new api.RefusedError('This order has no online payment left to refund.'))
+    open()
+    await askFor()
+    await press('Go on')
+    await screen.findByText(/back to the customer\?/)
+    vi.mocked(api.fetchOrder).mockResolvedValue({ ...order, payment: { ...payment, refundable_amount: '0.00' } })
+    await press('Yes, send ₹427.00')
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Refund' })).not.toBeInTheDocument())
+    expect(screen.getByRole('alert')).toHaveTextContent('This order has no online payment left to refund.')
+  })
+
+  it('sends one refund for a double press', async () => {
+    vi.mocked(api.refundOrder).mockReturnValue(new Promise(() => {}))
+    open()
+    await askFor()
+    await press('Go on')
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Yes, send ₹427.00' }))
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('gives a second refund on the same page a key of its own', async () => {
+    vi.mocked(api.refundOrder).mockResolvedValue(refund)
+    open()
+    for (const count of [1, 2]) {
+      await askFor('100')
+      await press('Go on')
+      await press('Yes, send ₹100.00')
+      await waitFor(() => expect(sent()).toHaveLength(count))
+      await screen.findByRole('button', { name: 'Refund…' })
+    }
+    expect(sent()[1].request_key).not.toBe(sent()[0].request_key)
+  })
+
+  it('repeats an extra payment\'s refund without an amount, also after the page was read again', async () => {
+    vi.mocked(api.refundOrder).mockRejectedValueOnce(new Error('No answer.')).mockResolvedValue(refund)
+    const waiting = { ...refund, status: 'REQUESTED' as const, status_display: 'Requested' }
+    open({ ...order, payment: { ...payment, refunds: [waiting], is_extra_payment: true } })
+    await askFor()
+    await press('Go on')
+    await press('Yes, send ₹427.00')
+    await screen.findByRole('button', { name: 'Send it again' })
+    vi.mocked(api.fetchOrder).mockResolvedValue({ ...order, payment: { ...payment, refunds: [waiting] } })
+    await press('Send again')
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    await press('Send it again')
+    await waitFor(() => expect(sent()).toHaveLength(3))
+    expect(sent()[2]).toEqual(sent()[0])
+    expect(sent()[2]).not.toHaveProperty('amount')
   })
 
   it('wants a reason', async () => {
@@ -105,6 +174,7 @@ describe('the payment of an order in the console', () => {
     open({ ...order, status: 'SHIPPED', status_display: 'Shipped' })
     await askFor()
     await press('Go on')
+    await screen.findByText(/back to the customer\?/)
     expect(screen.queryByText(/then cancelled/)).not.toBeInTheDocument()
   })
 
@@ -127,6 +197,7 @@ describe('the payment of an order in the console', () => {
     open()
     await askFor()
     await press('Go on')
+    await screen.findByText('Send ₹427.00 back to the customer?')
     vi.mocked(api.fetchOrder).mockResolvedValue({ ...order, payment: { ...payment, refundable_amount: '327.00' } })
     await press('Yes, send ₹427.00')
     expect(await screen.findByRole('alert')).toHaveTextContent('At most ₹327.00 can be refunded.')
@@ -143,6 +214,7 @@ describe('the payment of an order in the console', () => {
     await askFor()
     expect(screen.getByText(/The extra payment goes back first, and the order stays./)).toBeInTheDocument()
     await press('Go on')
+    await screen.findByText(/back to the customer\?/)
     expect(screen.queryByText(/then cancelled/)).not.toBeInTheDocument()
     await press('Yes, send ₹427.00')
     await waitFor(() => expect(sent()).toHaveLength(1))
@@ -174,6 +246,7 @@ describe('the payment of an order in the console', () => {
     open()
     await askFor()
     await press('Go on')
+    await screen.findByText('Send ₹427.00 back to the customer?')
     vi.mocked(api.fetchOrder).mockRejectedValue(new Error('down'))
     await press('Yes, send ₹427.00')
     expect(await screen.findByRole('alert')).toHaveTextContent('Reload this page before you do anything else.')
