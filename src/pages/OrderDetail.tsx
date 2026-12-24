@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CancelOrder } from '../components/CancelOrder'
 import { CancelledOrder } from '../components/CancelledOrder'
+import { OrderPaymentPanel } from '../components/OrderPaymentPanel'
 import { RefundDue } from '../components/RefundDue'
 import { fetchOrder } from '../staffApi'
 import { nextStatuses } from '../transitions'
@@ -68,6 +69,8 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
               <div className="grand"><span>Total</span><span>₹{order.total}</span></div>
             </div>
           </div>
+
+          <OrderPaymentPanel order={order} onChanged={setData} onAuthLost={onAuthLost} />
 
           {nextStatuses(order.status).includes('CANCELLED') && (
             <CancelOrder

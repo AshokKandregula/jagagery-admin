@@ -4,6 +4,7 @@ import { useResource } from '../useResource'
 
 function alertTarget(alert: Dashboard['alerts'][number]): string {
   if (alert.kind === 'LOW_STOCK') return '/inventory'
+  if (alert.kind === 'PAYMENT' && alert.resource_id) return `/orders/${alert.resource_id}`
   if (alert.kind === 'LAB_PENDING') return '/compliance'
   if (alert.kind === 'NEAR_EXPIRY' || alert.kind === 'UNALLOCATED_LOT') {
     return alert.resource_id ? `/batches/${alert.resource_id}` : '/batches'

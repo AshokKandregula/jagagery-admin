@@ -12,3 +12,14 @@ export function formatMoment(moment: string): string {
 
 /** Whether an amount such as '427.00' is more than nothing. */
 export const isAboveZero = (amount: string | undefined): boolean => /[1-9]/.test(amount ?? '')
+
+/** Rupees typed by staff as whole paise, or null if they are not an amount such as 100 or 99.50. */
+export function toPaise(rupees: string): number | null {
+  const match = /^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(rupees.trim())
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
+}
+
+/** Whole paise as the server writes an amount: 9950 is '99.50'. */
+export const fromPaise = (paise: number): string => (
+  `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, '0')}`
+)

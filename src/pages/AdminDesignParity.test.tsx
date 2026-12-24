@@ -24,6 +24,7 @@ describe('mill-console design read models', () => {
         { kind: 'LAB_PENDING', message: '1 lot report needs clearance' },
         { kind: 'NEAR_EXPIRY', message: 'Lot AJ-113 expires soon', resource_id: 3 },
         { kind: 'UNALLOCATED_LOT', message: 'Lot AJ-115 has no SKU allocation', resource_id: 4 },
+        { kind: 'PAYMENT', message: 'VAJ-24125 needs a refund of ₹427.00', resource_id: 9 },
       ],
     })
     render(<MemoryRouter><OverviewRevamp onAuthLost={vi.fn()} /></MemoryRouter>)
@@ -35,6 +36,7 @@ describe('mill-console design read models', () => {
     expect(screen.getByRole('link', { name: /needs clearance/ })).toHaveAttribute('href', '/compliance')
     expect(screen.getByRole('link', { name: /AJ-113 expires soon/ })).toHaveAttribute('href', '/batches/3')
     expect(screen.getByRole('link', { name: /AJ-115 has no SKU allocation/ })).toHaveAttribute('href', '/batches/4')
+    expect(screen.getByRole('link', { name: /needs a refund/ })).toHaveAttribute('href', '/orders/9')
   })
 
   it('renders the lab, production timeline, origin and SKU allocation for a lot', async () => {

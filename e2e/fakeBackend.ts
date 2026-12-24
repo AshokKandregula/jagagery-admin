@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test'
 import {
-  batches, dashboard, inventory, makeOrders, MILL_REASONS, products, SERVER_TRANSITIONS, STAFF_PASSWORD,
+  batches, dashboard, inventory, makeOrders, MILL_REASONS, paymentOf, type Refund, products, SERVER_TRANSITIONS, STAFF_PASSWORD,
   STAFF_TOKEN, STAFF_USERNAME, staffUser, STATUS_DISPLAY, type OrderRead, type Status,
 } from './fixtures'
 
@@ -18,6 +18,7 @@ const json = (status: number, body: unknown): Reply =>
 // Django answers an unhandled error with an HTML page, not JSON.
 const serverError = (): Reply =>
   ({ status: 500, contentType: 'text/html', body: '<h1>Server Error (500)</h1>' })
+const paise = (rupees: string) => Math.round(Number(rupees) * 100)
 const isStatus = (value: unknown): value is Status =>
   typeof value === 'string' && value in STATUS_DISPLAY
 
@@ -31,6 +32,8 @@ export class FakeBackend {
   readonly requests: RecordedRequest[] = []
   readonly unexpected: string[] = []
   private readonly orders = new Map<number, OrderRead>(makeOrders().map((o) => [o.id, o]))
+  private readonly refunds = new Map<number, Refund[]>()
+  private readonly warnings: { kind: string; message: string; resource_id: number }[] = []
   private readonly failing = new Set<string>()
   private tokenValid = true
   private refundsWork = true
@@ -49,6 +52,11 @@ export class FakeBackend {
   /** Razorpay refuses refunds from now on, or takes them again. */
   setRefundsWork(work: boolean) {
     this.refundsWork = work
+  }
+
+  /** The dashboard says that this order's payment needs a person. */
+  warnAboutPayment(id: number) {
+    this.warnings.push({ kind: 'PAYMENT', message: `JAG-${id} needs a refund of ₹100.00`, resource_id: id })
   }
 
   /** Return and forget the unexpected calls, for a test that makes one on purpose. */
@@ -109,7 +117,7 @@ export class FakeBackend {
       if (req.authorization === undefined) return json(401, { detail: 'Authentication credentials were not provided.' })
       if (req.authorization !== `Token ${STAFF_TOKEN}` || !this.tokenValid) return json(401, { detail: 'Invalid token.' })
     }
-    if (key === 'GET /api/staff/dashboard/') return json(200, dashboard)
+    if (key === 'GET /api/staff/dashboard/') return json(200, { ...dashboard, alerts: [...dashboard.alerts, ...this.warnings] })
     if (key === 'GET /api/staff/orders/') return json(200, [...this.orders.values()])
     if (key === 'GET /api/staff/products/') return json(200, products)
     if (key === 'GET /api/staff/batches/') return json(200, batches)
@@ -118,8 +126,13 @@ export class FakeBackend {
     const orderPath = /^\/api\/staff\/orders\/(\d+)\/$/.exec(req.path)
     if (orderPath && this.orders.has(Number(orderPath[1]))) {
       const id = Number(orderPath[1])
-      if (req.method === 'GET') return json(200, this.order(id))
+      if (req.method === 'GET') return json(200, this.detail(id))
       if (req.method === 'PATCH') return this.transition(id, req.body)
+    }
+
+    const refundPath = /^\/api\/staff\/orders\/(\d+)\/refund\/$/.exec(req.path)
+    if (req.method === 'POST' && refundPath && this.orders.has(Number(refundPath[1]))) {
+      return this.refundPart(Number(refundPath[1]), req.body)
     }
 
     const cancelPath = /^\/api\/staff\/orders\/(\d+)\/(cancel|retry-refund)\/$/.exec(req.path)
@@ -151,7 +164,7 @@ export class FakeBackend {
       return json(400, { detail: `Cannot move an order from ${current.status} to ${next.status}.` })
     }
     this.setServerStatus(id, next.status)
-    return json(200, this.order(id))
+    return json(200, this.detail(id))
   }
 
   // staff/views.py StaffOrderViewSet.cancel: until the order is shipped, with a reason.
@@ -182,7 +195,35 @@ export class FakeBackend {
       refund_state_display: this.refundsWork ? 'On its way' : 'Being arranged',
       refund_due: this.refundsWork ? '0.00' : current.total,
     })
-    return json(200, this.order(id))
+    return json(200, this.detail(id))
+  }
+
+  /** StaffOrderDetail: the order with its payment. */
+  private detail(id: number) {
+    const order = this.order(id)
+    const refunds = this.refunds.get(id) ?? []
+    const payment = paymentOf(order)
+    const left = paise(payment.refundable_amount) - refunds.reduce((sum, refund) => sum + paise(refund.amount), 0)
+    return { ...order, payment: { ...payment, refunds, refundable_amount: (left / 100).toFixed(2) } }
+  }
+
+  // staff/views.py StaffOrderViewSet.refund: never more than is left, one refund for one key.
+  private refundPart(id: number, body: unknown): Reply {
+    const { request_key = '', amount, reason = '' } = (body ?? {}) as Record<string, string | undefined>
+    const { refundable_amount } = this.detail(id).payment
+    const known = this.refunds.get(id) ?? []
+    const repeated = known.find((refund) => refund.request_key === request_key)
+    if (repeated) return json(200, repeated)
+    if (paise(amount ?? refundable_amount) > paise(refundable_amount)) {
+      return json(400, { detail: `At most ₹${refundable_amount} can be refunded.` })
+    }
+    const refund: Refund = {
+      id: known.length + 1, amount: amount ?? refundable_amount, status: 'PENDING', status_display: 'Pending',
+      reason, razorpay_refund_id: 'rfnd_test_1', created_at: '2026-12-24T19:40:00Z', request_key,
+      requested_by_name: staffUser.first_name,
+    }
+    this.refunds.set(id, [...known, refund])
+    return json(201, refund)
   }
 }
 

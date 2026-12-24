@@ -99,6 +99,31 @@ test.describe('staff order journey', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
+  for (const width of [1280, 375]) {
+    test(`a payment warning opens its order, and a part is refunded at ${width} px`, async ({ page, backend }) => {
+      await page.setViewportSize({ width, height: 800 })
+      backend.warnAboutPayment(1001)
+      await signIn(page)
+      await page.getByRole('link', { name: 'JAG-1001 needs a refund of ₹100.00' }).click()
+      await expect(page.getByRole('heading', { name: 'JAG-1001' })).toBeVisible()
+      await page.getByRole('button', { name: 'Refund…' }).click()
+      await page.getByRole('radio', { name: 'A part' }).check()
+      await page.getByLabel('Amount in rupees').fill('100')
+      await page.getByRole('region', { name: 'Payment' }).getByLabel('Reason').fill('One pack was broken')
+      await snap(page, `01-refund-form-${width}`)
+      await page.getByRole('button', { name: 'Go on' }).click()
+      await page.getByRole('button', { name: 'Yes, send ₹100.00' }).click()
+      await expect(page.getByRole('cell', { name: 'One pack was broken' })).toBeVisible()
+      await snap(page, `02-refunded-${width}`)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+      expect(backend.writes()).toEqual([{
+        method: 'POST', path: '/api/staff/orders/1001/refund/', authorization: `Token ${STAFF_TOKEN}`,
+        body: { request_key: expect.any(String), amount: '100.00', reason: 'One pack was broken' },
+      }])
+    })
+  }
+
   test('a wrong password shows the error and stays on sign-in', async ({ page, backend }) => {
     await signIn(page, 'wrong-password')
     await expect(page.getByRole('alert')).toHaveText('Invalid username or password.')

@@ -113,6 +113,42 @@ function order(id: number, status: Status, payment_method: string, quantity: Qua
     refund_due: '0.00',
   }
 }
+
+// StaffPayment of an order: cash is not paid yet, everything else was paid online.
+export function paymentOf(order: OrderRead) {
+  const isCash = order.payment_method === 'COD'
+  const reference = isCash ? '' : `pay_test_${order.id}`
+  return {
+    provider: isCash ? 'COD' : 'RAZORPAY',
+    provider_display: isCash ? 'Cash on delivery' : 'Razorpay',
+    status: isCash ? 'PENDING' : 'PAID',
+    status_display: isCash ? 'Pending' : 'Paid',
+    amount: order.total,
+    handling_fee: '0.00',
+    paid_at: isCash ? null : '2026-12-11T09:32:00+05:30',
+    reference,
+    attempts: isCash ? [] : [{
+      reference, amount: order.total, status: 'CAPTURED', status_display: 'Captured',
+      method: 'upi', error_code: '', created_at: '2026-12-11T09:31:00+05:30',
+    }],
+    refunds: [] as Refund[],
+    refundable_amount: isCash ? '0.00' : order.total,
+    is_extra_payment: false,
+  }
+}
+
+// StaffRefund
+export interface Refund {
+  id: number
+  amount: string
+  status: string
+  status_display: string
+  reason: string
+  razorpay_refund_id: string | null
+  created_at: string
+  request_key: string
+  requested_by_name: string
+}
 export type OrderRead = ReturnType<typeof order>
 
 export function makeOrders(): OrderRead[] {

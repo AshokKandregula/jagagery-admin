@@ -183,6 +183,8 @@ table tr:hover td { background: #faf6f0; }
 .order-form label { display: grid; gap: 7px; width: 100%; font-size: 13px; font-weight: 700; }
 .order-form input,.order-form select { width: 100%; min-height: 44px; border: 1px solid var(--line); background: white; color: var(--ink); padding: 10px 11px; }
 .order-form .admin-button { min-height: 44px; }
+.order-form .refund-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.order-form .refund-choice input { width: auto; min-height: 0; accent-color: var(--brand); }
 .order-facts { display: grid; gap: 8px; margin: 0 0 14px; }
 .order-facts div { display: flex; gap: 12px; }
 .order-facts dt { flex: 0 0 120px; color: var(--soft); }
