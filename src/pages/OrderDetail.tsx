@@ -39,6 +39,12 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
     if (fresh?.status === 'CANCELLED') setChangeError('')   // done: only its answer was lost
   }
 
+  /** The server's own answer to a change that worked: an older failure is no news any more. */
+  function changed(fresh: Order) {
+    setChangeError('')
+    setData(fresh)
+  }
+
   return (
     <>
       <div className="head">
@@ -56,7 +62,7 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
       ) : (
         <>
           {order.status === 'CANCELLED' && <CancelledOrder order={order} />}
-          <RefundDue order={order} onChanged={setData} onAuthLost={onAuthLost} />
+          <RefundDue order={order} onChanged={changed} onAuthLost={onAuthLost} />
           <div className="panel">
             <h2>Ship to</h2>
             <p className="ship">
@@ -98,7 +104,7 @@ export function OrderDetail({ onAuthLost }: { onAuthLost: () => void }) {
           {nextStatuses(order.status).includes('CANCELLED') && (
             <CancelOrder
               orderId={order.id} startsOpen={query.has('cancel')}
-              onCancelled={(cancelled) => { setChangeError(''); setData(cancelled) }}
+              onCancelled={changed}
               onFailed={cancelFailed} onAuthLost={onAuthLost}
             />
           )}

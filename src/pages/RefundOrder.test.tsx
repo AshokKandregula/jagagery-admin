@@ -7,7 +7,7 @@ import { OrderDetail } from './OrderDetail'
 
 vi.mock('../staffApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../staffApi')>()
-  return { ...actual, fetchOrder: vi.fn(), refundOrder: vi.fn() }
+  return { ...actual, fetchOrder: vi.fn(), refundOrder: vi.fn(), retryRefund: vi.fn() }
 })
 
 const payment: api.OrderPayment = {
@@ -227,6 +227,18 @@ describe('the payment of an order in the console', () => {
     await press('Send again')
     await waitFor(() => expect(sent()).toEqual([{ request_key: 'refund-key-1' }]))
     expect(api.fetchOrder).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes an old failure away once a later try worked', async () => {
+    const waiting = { ...refund, status: 'REQUESTED' as const, status_display: 'Requested' }
+    const owed = { ...order, status: 'CANCELLED' as const, refund_due: '427.00', payment: { ...payment, refunds: [waiting] } }
+    vi.mocked(api.refundOrder).mockRejectedValue(new Error('Razorpay did not answer.'))
+    vi.mocked(api.retryRefund).mockResolvedValue({ ...owed, refund_due: '0.00' })
+    open(owed)
+    await press('Send again')
+    expect(await screen.findByText('Razorpay did not answer.')).toBeInTheDocument()
+    await press('Try the refund again')
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
   it.each<[string, api.Order]>([
