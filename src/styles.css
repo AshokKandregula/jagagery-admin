@@ -154,8 +154,9 @@ table tr:hover td { background: #faf6f0; }
 .variant-card { position: relative; margin: 0; border: 1px solid var(--line); padding: 22px 18px 18px; }
 .variant-card legend { padding: 0 7px; color: var(--brand); font: 600 17px Georgia,serif; }
 .variant-grid { display: grid; grid-template-columns: 1.2fr repeat(4,1fr) auto; gap: 13px; align-items: end; }
-.variant-grid .check-label { display: flex; align-items: center; gap: 8px; min-height: 41px; white-space: nowrap; }
-.variant-grid .check-label input { width: auto; }
+.form-grid .check-label,.variant-grid .check-label { display: flex; align-items: center; gap: 8px; }
+.variant-grid .check-label { min-height: 41px; white-space: nowrap; }
+.form-grid .check-label input,.variant-grid .check-label input { width: auto; }
 .variant-remove { position: absolute; top: -13px; right: 12px; min-width: 44px; min-height: 44px; border: 0; background: white; color: var(--danger); padding: 4px 7px; cursor: pointer; font-size: 11px; }
 .variant-remove:disabled { color: #aaa; cursor: not-allowed; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; }
@@ -179,6 +180,20 @@ table tr:hover td { background: #faf6f0; }
 .login-card { border-radius: 0; width: min(440px,calc(100% - 36px)); padding: 44px; border-top: 5px solid var(--amber); }.login-card h1 { font: 600 32px Georgia,serif; }.login-card button[type=submit] { border-radius: 0; }
 
 @media (max-width: 1000px) { .admin-kpis { grid-template-columns: 1fr 1fr; }.overview-grid,.lot-grid { grid-template-columns: 1fr; }.overview-side { grid-template-columns: 1fr 1fr; }.lot-summary { grid-template-columns: 130px repeat(3,1fr); } }
+.order-form { display: grid; gap: 14px; max-width: 520px; justify-items: start; }
+.order-form label { display: grid; gap: 7px; width: 100%; font-size: 13px; font-weight: 700; }
+.order-form input,.order-form select { width: 100%; min-height: 44px; border: 1px solid var(--line); background: white; color: var(--ink); padding: 10px 11px; }
+.order-form .admin-button { min-height: 44px; }
+.order-form .refund-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.order-form .refund-choice input { width: auto; min-height: 0; accent-color: var(--brand); }
+.order-panel h3 { margin: 18px 0 8px; font-size: 14px; }
+.order-panel > .admin-button { min-height: 44px; margin-top: 14px; }
+.order-panel .table-scroll .action { min-height: 44px; margin-left: 10px; }
+.order-facts { display: grid; gap: 8px; margin: 0 0 14px; }
+.order-facts div { display: flex; gap: 12px; }
+.order-facts dt { flex: 0 0 120px; color: var(--soft); }
+.order-facts dd { margin: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 1100px) { .variant-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.variant-grid .check-label { align-self: end; }.allocation-fields { grid-template-columns: 1fr 1fr; }.allocation-fields .admin-button { align-self: end; } }
 @media (max-width: 760px) {
   .shell { display: block; }.side { position: fixed; left: -270px; width: 248px; transition: left .2s; }.side.open { left: 0; }.admin-menu { display: block; position: sticky; top: 0; z-index: 20; width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 12px 18px; text-align: left; background: var(--panel); }.main { padding: 24px 16px 60px; }.admin-head { display: block; }.admin-actions { margin-top: 16px; }.overview-side { grid-template-columns: 1fr; }.lot-summary { grid-template-columns: 1fr 1fr; }.lot-ring { margin: 6px auto; }.inline-form { align-items: stretch; }.inline-form input,.inline-form select { flex: 1 1 45%; }.kpis { grid-template-columns: 1fr 1fr; }.form-grid,.variant-grid,.allocation-fields { grid-template-columns: 1fr; }.form-wide { grid-column: auto; }.variant-section-head { display: grid; align-items: stretch; }.form-actions .admin-button { flex: 1; }
