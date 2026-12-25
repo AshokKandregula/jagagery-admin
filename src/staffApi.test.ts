@@ -11,6 +11,8 @@ import {
   fetchProductLabel,
   login,
   saveProductLabel,
+  refundOrder,
+  RefusedError,
   setProductGstRate,
   setToken,
   signup,
@@ -33,6 +35,17 @@ describe('staffApi', () => {
   })
   afterEach(() => {
     clearToken()
+  })
+
+  it('tells a refusal, after which nothing was done, from any other failure', async () => {
+    const ask = () => refundOrder(7, { request_key: 'refund-key-1' })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    fetchMock.mockResolvedValueOnce(jsonResponse(400, { detail: 'At most ₹1.00 can be refunded.' }))
+    await expect(ask()).rejects.toThrow(new RefusedError('At most ₹1.00 can be refunded.'))
+    fetchMock.mockResolvedValueOnce(jsonResponse(503, { detail: 'Razorpay did not answer.' }))
+    const failure = await ask().catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(Error)
+    expect(failure).not.toBeInstanceOf(RefusedError)
   })
 
   it('login posts credentials and returns the token + user', async () => {

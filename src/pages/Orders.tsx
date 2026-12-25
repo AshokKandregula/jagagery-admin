@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AuthError, fetchOrders, updateOrderStatus, type Order } from '../staffApi'
 import { nextStatuses, STATUS_LABEL, type OrderStatus } from '../transitions'
 
@@ -13,6 +13,7 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
   const [error, setError] = useState('')
   const [loadFailed, setLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     void load()
@@ -34,6 +35,8 @@ export function Orders({ onAuthLost }: { onAuthLost: () => void }) {
   }
 
   async function advance(order: Order, status: OrderStatus) {
+    // Cancelling needs a reason and a second look: the order's page asks for both.
+    if (status === 'CANCELLED') return navigate(`/orders/${order.id}?cancel`)
     setBusyId(order.id)
     setError('')
     try {
